@@ -793,30 +793,6 @@ class OrderController extends Controller
         return back()->with('success', 'Order ditutup.');
     }
 
-    public function repairPaymentScheme(Request $request, Order $order): RedirectResponse
-    {
-        $this->authorizeVisibleOrder($request, $order);
-        abort_unless($request->user()?->hasPermission('orders.manage'), 403);
-
-        $data = $request->validate([
-            'skema_pembayaran' => ['required', 'string', Rule::in(self::PAYMENT_SCHEMES)],
-        ]);
-
-        DB::transaction(function () use ($request, $order, $data) {
-            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-            abort_unless($lockedOrder->sent_to_notary_at !== null, 422, 'Perbaikan ini hanya tersedia untuk order yang sudah dikirim ke notaris.');
-            abort_unless(blank($lockedOrder->skema_pembayaran), 422, 'Skema pembayaran order sudah terisi.');
-            abort_unless(! $lockedOrder->paymentRequest()->exists(), 422, 'Skema tidak dapat diubah setelah invoice diajukan.');
-
-            $lockedOrder->update(['skema_pembayaran' => $data['skema_pembayaran']]);
-            Audit::record($request, 'orders', $lockedOrder, 'repair_payment_scheme', 'Skema pembayaran order dilengkapi.', [
-                'after' => ['skema_pembayaran' => $data['skema_pembayaran']],
-            ]);
-        });
-
-        return back()->with('success', 'Skema pembayaran order dilengkapi.');
-    }
-
     public function updateChecklist(Request $request, Order $order): RedirectResponse
     {
         $data = $request->validate([

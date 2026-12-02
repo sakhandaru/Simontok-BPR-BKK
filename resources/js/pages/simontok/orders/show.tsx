@@ -179,18 +179,15 @@ export default function OrdersShow({
     const [cancelOpen, setCancelOpen] = useState(false);
     const [reassignOpen, setReassignOpen] = useState(false);
     const [handoverOpen, setHandoverOpen] = useState(false);
-    const [paymentSchemeRepairOpen, setPaymentSchemeRepairOpen] = useState(false);
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
     const covernoteRevision = useForm({ reason: '' });
-    const paymentSchemeRepair = useForm({ skema_pembayaran: '' });
     const [progressDocumentsPreview, setProgressDocumentsPreview] = useState<
         any[] | null
     >(null);
     const [progressDocumentPreview, setProgressDocumentPreview] = useState<any | null>(null);
     const orderSentToNotary = Boolean(order.sent_to_notary_at);
-    const canRepairPaymentScheme = canManageOrder && orderSentToNotary && !order.skema_pembayaran && !order.payment_request;
     const canViewInitialDocuments = canManageOrder || canApproveOrder;
     const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>(temporaryDocuments);
     const [documentBusy, setDocumentBusy] = useState(false);
@@ -297,16 +294,6 @@ export default function OrdersShow({
             onFinish: () => {
                 allowNavigation.current = false;
                 setSubmitProcessing(false);
-            },
-        });
-    };
-    const submitPaymentSchemeRepair = (event: FormEvent) => {
-        event.preventDefault();
-        paymentSchemeRepair.patch(`/orders/${order.id}/payment-scheme`, {
-            preserveScroll: true,
-            onSuccess: () => {
-                paymentSchemeRepair.reset();
-                setPaymentSchemeRepairOpen(false);
             },
         });
     };
@@ -784,21 +771,6 @@ export default function OrdersShow({
                         </>
                     }
                 />
-
-                {canRepairPaymentScheme && (
-                    <section className="sim-panel flex flex-wrap items-center justify-between gap-4 border-warning/40 p-4">
-                        <div>
-                            <h2 className="font-medium">Skema pembayaran belum tercatat</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Lengkapi sesuai kesepakatan order agar notaris dapat mengajukan invoice.
-                            </p>
-                        </div>
-                        <Button type="button" onClick={() => setPaymentSchemeRepairOpen(true)}>
-                            <Pencil className="size-4" />
-                            Lengkapi skema
-                        </Button>
-                    </section>
-                )}
 
                 <div className="grid min-w-0 gap-4">
                     <main className="grid min-w-0 gap-4">
@@ -1970,38 +1942,6 @@ export default function OrdersShow({
                         </div>
                     </details>
                 )}
-
-                <Dialog open={paymentSchemeRepairOpen} onOpenChange={setPaymentSchemeRepairOpen}>
-                    <DialogContent className="sm:max-w-lg">
-                        <DialogHeader>
-                            <DialogTitle>Lengkapi skema pembayaran</DialogTitle>
-                            <DialogDescription>
-                                Pilih skema sesuai kesepakatan yang tercatat pada order.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <form onSubmit={submitPaymentSchemeRepair} className="grid gap-4">
-                            <div className="grid gap-2">
-                                <Label>Skema pembayaran</Label>
-                                <SimSelect
-                                    value={paymentSchemeRepair.data.skema_pembayaran}
-                                    onChange={(value) => paymentSchemeRepair.setData('skema_pembayaran', value)}
-                                    options={paymentSchemes.map((scheme) => ({ value: scheme, label: scheme }))}
-                                    placeholder="Pilih skema pembayaran"
-                                />
-                                <InputError message={paymentSchemeRepair.errors.skema_pembayaran} />
-                            </div>
-                            <div className="flex justify-end gap-2">
-                                <Button type="button" variant="outline" onClick={() => setPaymentSchemeRepairOpen(false)}>
-                                    Batal
-                                </Button>
-                                <Button disabled={paymentSchemeRepair.processing || !paymentSchemeRepair.data.skema_pembayaran}>
-                                    <Save className="size-4" />
-                                    Simpan skema
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
 
                 <Dialog open={handoverOpen} onOpenChange={setHandoverOpen}>
                     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
