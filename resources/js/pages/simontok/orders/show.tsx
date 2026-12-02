@@ -2135,11 +2135,7 @@ export default function OrdersShow({
                                                 {progressLabel(item.status)}
                                             </div>
                                             <div className="mt-1 text-xs text-muted-foreground">
-                                                {item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Jenis agunan'}{' '}
-                                                · Komitmen{' '}
-                                                {dateOnly(
-                                                    item.komitmen_penyelesaian,
-                                                ) || '-'}
+                                                {item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Jenis agunan'}
                                             </div>
                                             {item.catatan && (
                                                 <div className="mt-1 truncate text-xs text-muted-foreground">

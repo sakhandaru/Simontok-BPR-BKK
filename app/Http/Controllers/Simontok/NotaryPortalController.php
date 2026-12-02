@@ -693,7 +693,6 @@ class NotaryPortalController extends Controller
             'order_collateral_job_id' => ['required', 'integer', 'exists:order_collateral_jobs,id'],
             'status' => ['required', 'string', 'max:120'],
             'catatan' => ['required', 'string', 'max:2000'],
-            'komitmen_penyelesaian' => ['nullable', 'date'],
             'evidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'final_documents' => ['nullable', 'array'],
             'final_documents.*' => ['file', 'mimes:pdf', 'max:10240'],

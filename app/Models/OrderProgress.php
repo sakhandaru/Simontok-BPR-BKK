@@ -15,7 +15,6 @@ class OrderProgress extends Model
         'order_collateral_job_id',
         'status',
         'catatan',
-        'komitmen_penyelesaian',
         'completed_at',
         'evidence_path',
         'created_by',
@@ -24,7 +23,6 @@ class OrderProgress extends Model
     protected function casts(): array
     {
         return [
-            'komitmen_penyelesaian' => 'date',
             'completed_at' => 'datetime',
         ];
     }

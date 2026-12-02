@@ -101,7 +101,6 @@ export default function NotaryOrdersShow({
         order_collateral_job_id: String(order.collaterals[0]?.jobs?.[0]?.id ?? ''),
         status: '',
         catatan: '',
-        komitmen_penyelesaian: '',
         evidence: null as File | null,
         final_documents: [] as File[],
     });
@@ -180,7 +179,6 @@ export default function NotaryOrdersShow({
                     'status',
                     'order_collateral_job_id',
                     'catatan',
-                    'komitmen_penyelesaian',
                     'evidence',
                     'final_documents',
                 ),
@@ -950,19 +948,6 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.order_collateral_job_id} />
                             </div>
-                            <div className="grid gap-2">
-                                <Label>Komitmen penyelesaian</Label>
-                                <Input
-                                    type="date"
-                                    value={progress.data.komitmen_penyelesaian}
-                                    onChange={(e) =>
-                                        progress.setData(
-                                            'komitmen_penyelesaian',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
                             <div className="grid gap-2 md:col-span-2">
                                 <Label>Catatan progres</Label>
                                 <textarea
@@ -1257,13 +1242,9 @@ export default function NotaryOrdersShow({
                                             <div className="font-medium">
                                                 {progressLabel(item.status)}
                                             </div>
-                                            <div className="mt-1 text-xs text-muted-foreground">
-                                                {item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}{' '}
-                                                · Komitmen{' '}
-                                                {dateOnly(
-                                                    item.komitmen_penyelesaian,
-                                                ) || '-'}
-                                            </div>
+                                                <div className="mt-1 text-xs text-muted-foreground">
+                                                    {item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}
+                                                </div>
                                             {item.catatan && (
                                                 <div
                                                     className="mt-1 truncate text-xs text-muted-foreground"
