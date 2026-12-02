@@ -983,6 +983,10 @@ class OrderController extends Controller
             }
         }
 
+        if (blank($order->skema_pembayaran)) {
+            $missing[] = 'skema pembayaran';
+        }
+
         if ($order->collaterals->isEmpty() || $order->collaterals->contains(fn ($collateral) => blank($collateral->job_type_id) || blank($collateral->nama_agunan) || $collateral->jobs->isEmpty())) {
             $missing[] = 'data agunan lengkap';
         }

@@ -38,17 +38,20 @@ class PaymentRequestController extends Controller
         $data = $request->validate([
             'invoice_no' => ['required', 'string', 'max:50'],
             'nominal' => ['required', 'numeric', 'min:1'],
-            'skema_pembayaran' => ['required', 'string', Rule::in(['Bayar awal', 'Bayar sebagian', 'Bayar setelah selesai'])],
             'catatan_notaris' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        if (! in_array($order->skema_pembayaran, ['Bayar awal', 'Bayar sebagian', 'Bayar setelah selesai'], true)) {
+            throw ValidationException::withMessages([
+                'skema_pembayaran' => 'Skema pembayaran belum diatur pada order. Hubungi Admin Legal untuk melengkapi data order.',
+            ]);
+        }
+
+        $data['skema_pembayaran'] = $order->skema_pembayaran;
 
         $expectedNominal = $order->totalServiceFee();
         if ((float) $data['nominal'] !== $expectedNominal) {
             throw ValidationException::withMessages(['nominal' => 'Nominal invoice harus sama dengan harga utama ditambah seluruh biaya langkah pekerjaan.']);
-        }
-
-        if (filled($order->skema_pembayaran) && $data['skema_pembayaran'] !== $order->skema_pembayaran) {
-            throw ValidationException::withMessages(['skema_pembayaran' => 'Skema invoice harus sama dengan skema pembayaran pada order.']);
         }
 
         DB::transaction(function () use ($request, $order, $data, $existingPaymentRequest) {

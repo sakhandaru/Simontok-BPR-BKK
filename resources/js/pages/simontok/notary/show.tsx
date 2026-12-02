@@ -442,13 +442,20 @@ export default function NotaryOrdersShow({
                                     <div className="grid gap-1">
                                         <Label>Skema pembayaran</Label>
                                         <Input
-                                            value={invoice.data.skema_pembayaran}
+                                            value={order.skema_pembayaran ?? ''}
                                             readOnly
                                             aria-readonly="true"
                                         />
-                                        <p className="text-xs text-muted-foreground">
-                                            Mengikuti skema pembayaran pada order.
-                                        </p>
+                                        {order.skema_pembayaran ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                Mengikuti skema pembayaran pada order.
+                                            </p>
+                                        ) : (
+                                            <p className="text-sm text-amber-700 dark:text-amber-300">
+                                                Skema belum diatur pada order. Hubungi Admin Legal untuk melengkapinya.
+                                            </p>
+                                        )}
+                                        <InputError message={invoice.errors.skema_pembayaran} />
                                     </div>
                                     <textarea
                                         className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
@@ -469,7 +476,7 @@ export default function NotaryOrdersShow({
                                     />
                                     <Button
                                         className="w-fit"
-                                        disabled={invoice.processing}
+                                        disabled={invoice.processing || !order.skema_pembayaran}
                                     >
                                         <Send className="size-4" />
                                         Ajukan invoice
