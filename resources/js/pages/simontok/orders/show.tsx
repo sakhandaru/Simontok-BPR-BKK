@@ -178,6 +178,7 @@ export default function OrdersShow({
     const [revisionOpen, setRevisionOpen] = useState(false);
     const [cancelOpen, setCancelOpen] = useState(false);
     const [reassignOpen, setReassignOpen] = useState(false);
+    const [handoverOpen, setHandoverOpen] = useState(false);
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
@@ -595,6 +596,10 @@ export default function OrdersShow({
         handover.post(`/orders/${order.id}/handovers`, {
             forceFormData: true,
             preserveScroll: true,
+            onSuccess: () => {
+                handover.reset();
+                setHandoverOpen(false);
+            },
         });
     };
 
@@ -1924,76 +1929,106 @@ export default function OrdersShow({
                 )}
 
                 {canManageHandovers && (
-                    <form onSubmit={submitHandover} className="sim-panel p-4">
-                        <h2 className="font-medium">Handover dokumen fisik</h2>
-                        <div className="mt-4 grid gap-4 md:grid-cols-2">
-                            <SimSelect
-                                value={handover.data.order_collateral_id}
-                                onChange={(value) =>
-                                    handover.setData(
-                                        'order_collateral_id',
-                                        value,
-                                    )
-                                }
-                                options={order.collaterals.map((item: any) => ({
-                                    value: String(item.id),
-                                    label: `${item.nama_agunan || item.job_type?.name || 'Agunan'} - ${item.agunan_id || item.id}`,
-                                }))}
-                            />
-                            <Input
-                                placeholder="Nama penerima"
-                                value={handover.data.receiver_name}
-                                onChange={(e) =>
-                                    handover.setData(
-                                        'receiver_name',
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <SimSelect
-                                value={handover.data.method}
-                                onChange={(value) =>
-                                    handover.setData('method', value)
-                                }
-                                options={handoverMethods.map((method) => ({
-                                    value: method.value,
-                                    label: method.label,
-                                }))}
-                            />
-                            <Input
-                                type="date"
-                                value={handover.data.handed_over_at}
-                                onChange={(e) =>
-                                    handover.setData(
-                                        'handed_over_at',
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <SimFileUpload
-                                value={handover.data.receipt}
-                                accept="application/pdf,image/jpeg,image/png"
-                                description="JPG, PNG, atau PDF · maksimal 10 MB"
-                                onChange={(file) =>
-                                    handover.setData('receipt', file)
-                                }
-                                label="Pilih foto atau PDF tanda terima"
-                            />
-                            <textarea
-                                className="sim-input min-h-20 py-2"
-                                value={handover.data.catatan}
-                                onChange={(e) =>
-                                    handover.setData('catatan', e.target.value)
-                                }
-                                placeholder="Catatan"
-                            />
+                    <section className="sim-panel sim-panel-header flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 className="font-medium">Handover dokumen fisik</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Catat penyerahan dokumen fisik kepada penerima.
+                            </p>
                         </div>
-                        <Button className="mt-4" disabled={handover.processing}>
+                        <Button type="button" onClick={() => setHandoverOpen(true)}>
                             <ClipboardCheck className="size-4" />
                             Catat handover
                         </Button>
-                    </form>
+                    </section>
                 )}
+
+                <Dialog open={handoverOpen} onOpenChange={setHandoverOpen}>
+                    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Catat handover dokumen fisik</DialogTitle>
+                            <DialogDescription>
+                                Isi informasi penerima dan bukti penyerahan dokumen.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={submitHandover} className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-2">
+                                <Label>Agunan</Label>
+                                <SimSelect
+                                    value={handover.data.order_collateral_id}
+                                    onChange={(value) => handover.setData('order_collateral_id', value)}
+                                    options={order.collaterals.map((item: any) => ({
+                                        value: String(item.id),
+                                        label: `${item.nama_agunan || item.job_type?.name || 'Agunan'} - ${item.agunan_id || item.id}`,
+                                    }))}
+                                />
+                                <InputError message={handover.errors.order_collateral_id} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="handover-receiver">Nama penerima</Label>
+                                <Input
+                                    id="handover-receiver"
+                                    value={handover.data.receiver_name}
+                                    onChange={(event) => handover.setData('receiver_name', event.target.value)}
+                                />
+                                <InputError message={handover.errors.receiver_name} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label>Metode penyerahan</Label>
+                                <SimSelect
+                                    value={handover.data.method}
+                                    onChange={(value) => handover.setData('method', value)}
+                                    options={handoverMethods.map((method) => ({
+                                        value: method.value,
+                                        label: method.label,
+                                    }))}
+                                />
+                                <InputError message={handover.errors.method} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="handover-date">Tanggal handover</Label>
+                                <Input
+                                    id="handover-date"
+                                    type="date"
+                                    value={handover.data.handed_over_at}
+                                    onChange={(event) => handover.setData('handed_over_at', event.target.value)}
+                                />
+                                <InputError message={handover.errors.handed_over_at} />
+                            </div>
+                            <div className="grid gap-2 sm:col-span-2">
+                                <Label>Bukti tanda terima</Label>
+                                <SimFileUpload
+                                    value={handover.data.receipt}
+                                    accept="application/pdf,image/jpeg,image/png"
+                                    description="JPG, PNG, atau PDF · maksimal 10 MB"
+                                    onChange={(file) => handover.setData('receipt', file)}
+                                    label="Pilih foto atau PDF tanda terima"
+                                />
+                                <InputError message={handover.errors.receipt} />
+                            </div>
+                            <div className="grid gap-2 sm:col-span-2">
+                                <Label htmlFor="handover-note">Catatan</Label>
+                                <textarea
+                                    id="handover-note"
+                                    className="sim-input min-h-20 py-2"
+                                    value={handover.data.catatan}
+                                    onChange={(event) => handover.setData('catatan', event.target.value)}
+                                    placeholder="Catatan tambahan (opsional)"
+                                />
+                                <InputError message={handover.errors.catatan} />
+                            </div>
+                            <div className="flex justify-end gap-2 sm:col-span-2">
+                                <Button type="button" variant="outline" onClick={() => setHandoverOpen(false)}>
+                                    Batal
+                                </Button>
+                                <Button disabled={handover.processing}>
+                                    <ClipboardCheck className="size-4" />
+                                    Simpan handover
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
                 <Dialog
                     open={Boolean(documentEditor)}
