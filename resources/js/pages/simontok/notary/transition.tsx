@@ -261,7 +261,7 @@ export default function NotaryOrderTransition({
                             <div className="grid gap-2"><Label>Nomor covernote</Label><Input value={covernoteSubmission.data.covernote_no} onChange={(event) => covernoteSubmission.setData('covernote_no', event.target.value)} placeholder="Nomor covernote" /></div>
                             <div className="grid gap-2"><Label>Tanggal mulai covernote</Label><Input type="date" value={covernoteSubmission.data.covernote_start} onChange={(event) => covernoteSubmission.setData('covernote_start', event.target.value)} /></div>
                             <div className="grid gap-2"><Label>Tanggal berakhir covernote</Label><Input type="date" value={covernoteSubmission.data.covernote_end} onChange={(event) => covernoteSubmission.setData('covernote_end', event.target.value)} /></div>
-                            <SimFileUpload value={covernoteSubmission.data.file} onChange={(file) => covernoteSubmission.setData('file', file)} label="Pilih covernote" />
+                            <div className="md:col-span-2"><SimFileUpload value={covernoteSubmission.data.file} onChange={(file) => covernoteSubmission.setData('file', file)} label="Pilih covernote" /></div>
                             <InputError message={(covernoteSubmission.errors as any).file || (covernoteSubmission.errors as any).covernote_no} />
                             <Button type="submit" className="w-fit" disabled={covernoteSubmission.processing}><FileUp className="size-4" /> Simpan covernote</Button>
                         </form>
