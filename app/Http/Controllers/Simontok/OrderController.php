@@ -979,7 +979,7 @@ class OrderController extends Controller
             }
         }
 
-        foreach (['branch_id' => 'cabang', 'notary_id' => 'notaris', 'customer_name' => 'nama nasabah', 'no_rekening' => 'nomor rekening', 'tgl_realisasi' => 'tanggal akad'] as $field => $label) {
+        foreach (['branch_id' => 'cabang', 'notary_id' => 'notaris', 'customer_name' => 'nama nasabah', 'no_rekening' => 'nomor rekening'] as $field => $label) {
             if (blank($order->{$field})) {
                 $missing[] = $label;
             }

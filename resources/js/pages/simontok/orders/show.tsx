@@ -436,7 +436,6 @@ export default function OrdersShow({
         !draft.data.notary_id && 'Notaris',
         !draft.data.customer_name && 'Nama nasabah',
         !draft.data.no_rekening && 'No rekening',
-        !draft.data.tgl_realisasi && 'Tanggal akad',
         draft.data.collaterals.length === 0 && 'Minimal satu agunan',
         ...draft.data.collaterals.flatMap((item, index) => [
             item.jobs.length === 0 && `Minimal satu pekerjaan agunan ${index + 1}`,
@@ -2902,18 +2901,10 @@ function DraftOrderForm({
                 </DraftField>
                 <DraftField
                     label="Tanggal akad (realisasi)"
-                    required
-                    invalid={!draft.data.tgl_realisasi}
-                    error={draft.errors.tgl_realisasi}
                 >
-                    <Input
-                        type="date"
-                        value={draft.data.tgl_realisasi}
-                        onChange={(event) =>
-                            draft.setData('tgl_realisasi', event.target.value)
-                        }
-                    />
-                    {!draft.data.tgl_realisasi && <p className="text-xs text-muted-foreground">Belum realisasi</p>}
+                    <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
+                        {draft.data.tgl_realisasi ? formatTimelineDate(draft.data.tgl_realisasi) : 'Belum realisasi'}
+                    </div>
                 </DraftField>
                 <DraftField
                     label="Tanggal masuk notaris"
