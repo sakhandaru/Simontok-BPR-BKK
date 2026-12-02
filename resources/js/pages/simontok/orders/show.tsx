@@ -1774,6 +1774,21 @@ export default function OrdersShow({
                         </details>
                     )}
 
+                {canManageHandovers && (
+                    <section className="sim-panel sim-panel-header flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 className="font-medium">Handover dokumen fisik</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Catat penyerahan dokumen fisik kepada penerima.
+                            </p>
+                        </div>
+                        <Button type="button" onClick={() => setHandoverOpen(true)}>
+                            <ClipboardCheck className="size-4" />
+                            Catat handover
+                        </Button>
+                    </section>
+                )}
+
                 {orderSentToNotary && (
                     <details open className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
@@ -1926,21 +1941,6 @@ export default function OrdersShow({
                             )}
                         </div>
                     </details>
-                )}
-
-                {canManageHandovers && (
-                    <section className="sim-panel sim-panel-header flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h2 className="font-medium">Handover dokumen fisik</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Catat penyerahan dokumen fisik kepada penerima.
-                            </p>
-                        </div>
-                        <Button type="button" onClick={() => setHandoverOpen(true)}>
-                            <ClipboardCheck className="size-4" />
-                            Catat handover
-                        </Button>
-                    </section>
                 )}
 
                 <Dialog open={handoverOpen} onOpenChange={setHandoverOpen}>
