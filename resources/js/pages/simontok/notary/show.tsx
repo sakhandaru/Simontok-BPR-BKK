@@ -322,7 +322,7 @@ export default function NotaryOrdersShow({
                     </div>
                 </section>
 
-                {canViewDocuments && (
+                {canViewDocuments && (order.payment_request || canRequestInvoice) && (
                     <section className="sim-panel overflow-hidden">
                         <div className="sim-panel-header">
                             <h2 className="font-medium">Invoice</h2>
