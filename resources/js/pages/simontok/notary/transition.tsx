@@ -135,9 +135,12 @@ export default function NotaryOrderTransition({
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">{order.order_no} · {order.customer_name} · {order.no_rekening}</p>
                     </div>
-                    <Button variant="outline" asChild>
-                        <Link href="/notary/orders"><ArrowLeft className="size-4" /> Kembali</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {canEditTransition && <Button type="button" disabled={!agreement?.acknowledged || !feesComplete || !covernoteReady} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>}
+                        <Button variant="outline" asChild>
+                            <Link href="/notary/orders"><ArrowLeft className="size-4" /> Kembali</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <section className="sim-panel grid gap-4 p-4 md:grid-cols-3">
@@ -268,12 +271,6 @@ export default function NotaryOrderTransition({
                     )}
                 </section>
 
-                {canEditTransition && (
-                    <section className="sim-panel flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between">
-                        <div><h2 className="font-medium">Ajukan untuk approval</h2><p className="mt-1 text-sm text-muted-foreground">Admin Legal akan menyetujui total biaya dan satu covernote order dalam satu tindakan.</p>{(!feesComplete || !covernoteReady) && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{!feesComplete ? 'Simpan semua nominal langkah. ' : ''}{!covernoteReady ? 'Simpan covernote order terlebih dahulu.' : ''}</p>}</div>
-                        <Button type="button" disabled={!agreement?.acknowledged || !feesComplete || !covernoteReady} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>
-                    </section>
-                )}
             </div>
         </>
     );
