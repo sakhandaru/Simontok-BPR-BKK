@@ -75,7 +75,7 @@ export default function TrackingShow({ order }: { order: TrackingDetail }) {
                     <SimProgress value={order.progress} label="Progress pengajuan" className="mt-5" />
                     <div className="mt-4 grid gap-3 md:grid-cols-4">
                         <InfoBlock label="Maker" value={order.maker ?? '-'} />
-                        <InfoBlock label="Nominal jasa" value={money(order.nominal)} />
+                        <InfoBlock label="Nominal pengikatan" value={money(order.nominal)} />
                         <InfoBlock label="Dibuat" value={order.created_at ?? '-'} />
                         <InfoBlock label="Update" value={order.updated_at ?? '-'} />
                     </div>

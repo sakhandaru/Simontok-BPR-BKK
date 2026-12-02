@@ -2992,7 +2992,7 @@ function DraftOrderForm({
                         Menjadi titik awal perhitungan SLA.
                     </p>
                 </DraftField>
-                <DraftField label="Nominal jasa">
+                <DraftField label="Nominal pengikatan">
                     <RupiahInput
                         value={draft.data.nominal}
                         onChange={(value) => draft.setData('nominal', value)}
@@ -3635,7 +3635,7 @@ function OrderTrackingHero({
                 <div className="mt-4 grid gap-3 sm:grid-cols-4">
                     <Info label="Maker" value={order.maker?.name} />
                     <Info label="Plafon" value={money(order.plafon)} />
-                    <Info label="Nominal jasa" value={money(order.nominal)} />
+                    <Info label="Nominal pengikatan" value={money(order.nominal)} />
                     <Info
                         label="Dibuat"
                         value={formatTimelineDate(order.created_at)}
