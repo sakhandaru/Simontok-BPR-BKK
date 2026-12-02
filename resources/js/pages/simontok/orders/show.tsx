@@ -721,15 +721,6 @@ export default function OrdersShow({
                                     Minta perbaikan
                                 </Button>
                             )}
-                            {canApproveCovernote && (
-                                <Button
-                                    type="button"
-                                    onClick={approveCovernote}
-                                >
-                                    <BadgeCheck className="size-4" />
-                                    Setujui biaya & covernote
-                                </Button>
-                            )}
                             {canEscalateCovernote && (
                                 <Button
                                     type="button"
@@ -890,7 +881,7 @@ export default function OrdersShow({
                 {canApproveCovernote && (
                     <form
                         onSubmit={requestCovernoteRevision}
-                        className="sim-panel border-destructive/40 p-4"
+                        className="sim-panel p-4"
                     >
                         <div className="font-medium">
                             Biaya & covernote menunggu approval
@@ -899,7 +890,7 @@ export default function OrdersShow({
                             Setujui total biaya dan covernote, atau kembalikan keduanya dengan satu alasan perbaikan.
                         </p>
                         <textarea
-                            className="sim-input mt-4 min-h-24 py-2"
+                            className="sim-input mt-4 min-h-24 w-full py-2"
                             value={covernoteRevision.data.reason}
                             onChange={(event) =>
                                 covernoteRevision.setData(
@@ -910,18 +901,26 @@ export default function OrdersShow({
                             placeholder="Contoh: nominal langkah kedua belum sesuai dan nomor covernote perlu diperbaiki."
                         />
                         <InputError message={covernoteRevision.errors.reason} />
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            className="mt-3"
-                            disabled={
-                                covernoteRevision.processing ||
-                                !covernoteRevision.data.reason.trim()
-                            }
-                        >
-                            <AlertCircle className="size-4" />
-                            Kembalikan biaya & covernote
-                        </Button>
+                        <div className="mt-4 flex flex-wrap justify-end gap-2">
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                disabled={
+                                    covernoteRevision.processing ||
+                                    !covernoteRevision.data.reason.trim()
+                                }
+                            >
+                                <AlertCircle className="size-4" />
+                                Kembalikan biaya & covernote
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={approveCovernote}
+                            >
+                                <BadgeCheck className="size-4" />
+                                Setujui biaya & covernote
+                            </Button>
+                        </div>
                     </form>
                 )}
 
