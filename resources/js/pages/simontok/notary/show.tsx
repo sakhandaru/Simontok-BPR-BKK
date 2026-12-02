@@ -369,12 +369,15 @@ export default function NotaryOrdersShow({
                                     )}
                                 />
                                 <Info
-                                    label="Catatan admin"
-                                    value={
-                                        order.payment_request
-                                            ?.catatan_verifikasi
-                                    }
+                                    label="Catatan notaris"
+                                    value={order.payment_request?.catatan_notaris}
                                 />
+                                {order.payment_request?.catatan_verifikasi && (
+                                    <Info
+                                        label="Catatan Admin Legal"
+                                        value={order.payment_request.catatan_verifikasi}
+                                    />
+                                )}
                                 {statusValue(order.payment_request?.status) ===
                                     'ditolak_admin' && (
                                     <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 sm:col-span-2">
