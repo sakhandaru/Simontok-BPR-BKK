@@ -876,7 +876,7 @@ export default function NotaryOrdersShow({
                 {canViewDocuments && canAddProgress && (
                     <form onSubmit={submitProgress} className="sim-panel p-4">
                         <h2 className="font-medium">Tambah progres</h2>
-                        <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                             <div className="grid gap-2">
                                 <Label>Agunan</Label>
                                 <SimSelect
@@ -890,14 +890,29 @@ export default function NotaryOrdersShow({
                                             status: '',
                                         }));
                                     }}
-                                    options={order.collaterals.map(
-                                        (collateral: any) => ({
-                                            value: String(collateral.id),
-                                    label: `${collateral.nama_agunan || 'Jenis agunan'} - ${collateral.agunan_id || collateral.id}`,
-                                        }),
-                                    )}
+                                    options={order.collaterals.map((collateral: any) => ({
+                                        value: String(collateral.id),
+                                        label: `${collateral.nama_agunan || 'Jenis agunan'} - ${collateral.agunan_id || collateral.id}`,
+                                    }))}
                                     placeholder="Pilih agunan"
                                 />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label>Pekerjaan</Label>
+                                <SimSelect
+                                    value={progress.data.order_collateral_job_id}
+                                    onChange={(value) => progress.setData((data) => ({
+                                        ...data,
+                                        order_collateral_job_id: value,
+                                        status: '',
+                                    }))}
+                                    options={(selectedCollateral?.jobs ?? []).map((job: any) => ({
+                                        value: String(job.id),
+                                        label: job.job_type?.name ?? `Pekerjaan ${job.id}`,
+                                    }))}
+                                    placeholder="Pilih pekerjaan"
+                                />
+                                <InputError message={progress.errors.order_collateral_job_id} />
                             </div>
                             <div className="grid gap-2">
                                 <Label>Langkah</Label>
@@ -918,20 +933,7 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.status} />
                             </div>
-                            <div className="grid gap-2">
-                                <Label>Pekerjaan</Label>
-                                <SimSelect
-                                    value={progress.data.order_collateral_job_id}
-                                    onChange={(value) => progress.setData('order_collateral_job_id', value)}
-                                    options={(selectedCollateral?.jobs ?? []).map((job: any) => ({
-                                        value: String(job.id),
-                                        label: job.job_type?.name ?? `Pekerjaan ${job.id}`,
-                                    }))}
-                                    placeholder="Pilih pekerjaan"
-                                />
-                                <InputError message={progress.errors.order_collateral_job_id} />
-                            </div>
-                            <div className="grid gap-2 md:col-span-2">
+                            <div className="grid gap-2 md:col-span-2 lg:col-span-3">
                                 <Label>Catatan progres</Label>
                                 <textarea
                                     className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
@@ -945,7 +947,7 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.catatan} />
                             </div>
-                            <div className="grid gap-2 md:col-span-2">
+                            <div className="grid gap-2 md:col-span-2 lg:col-span-3">
                                 <Label>Bukti pendukung (opsional)</Label>
                                 <SimFileUpload
                                     value={progress.data.evidence}
@@ -957,7 +959,7 @@ export default function NotaryOrdersShow({
                                 />
                             </div>
                             {isFinalProgressStep && (
-                                <div className="grid gap-2 md:col-span-2">
+                                <div className="grid gap-2 md:col-span-2 lg:col-span-3">
                                     <Label htmlFor="final-documents">
                                         Dokumen final wajib
                                     </Label>
@@ -1039,10 +1041,12 @@ export default function NotaryOrdersShow({
                                 </div>
                             )}
                         </div>
-                        <Button className="mt-4" disabled={progress.processing}>
-                            <Save className="size-4" />
-                            Simpan progres
-                        </Button>
+                        <div className="mt-4 flex justify-end">
+                            <Button disabled={progress.processing}>
+                                <Save className="size-4" />
+                                Simpan progres
+                            </Button>
+                        </div>
                     </form>
                 )}
 
