@@ -285,7 +285,7 @@ class OrderController extends Controller
             'progress.user:id,name',
             'documentRequests.requester:id,name',
             'documentRequests.document:id,original_name,file_size,stored_path',
-            'documents:id,order_id,document_checklist_id,display_name,original_name,file_size,version,order_collateral_id,uploaded_by,created_at,mime_type',
+            'documents:id,order_id,document_checklist_id,document_type,display_name,original_name,file_size,version,order_collateral_id,order_collateral_job_id,uploaded_by,validated_by,validated_at,created_at,mime_type',
             'documents.uploader:id,name',
             'documents.collateral.jobType:id,name',
             'handovers.collateral.jobType:id,name',
