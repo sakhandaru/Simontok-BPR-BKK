@@ -1029,13 +1029,21 @@ export default function OrdersShow({
                             </div>
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
-                        <div className={`grid items-start gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.85fr)]' : ''}`}>
-                            <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
-                                <div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Status
-                                    </div>
-                                    <div className="mt-1">
+                        <div
+                            className={`grid items-start gap-4 p-4 lg:gap-5 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]' : ''}`}
+                        >
+                            <div className="grid content-start gap-4">
+                                <section className="rounded-md border p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <div className="text-sm text-muted-foreground">
+                                                Invoice
+                                            </div>
+                                            <div className="mt-1 font-medium">
+                                                {order.payment_request?.invoice_no ||
+                                                    '-'}
+                                            </div>
+                                        </div>
                                         <SimStatusBadge
                                             label={paymentStatusLabel(
                                                 order.payment_request?.status,
@@ -1047,53 +1055,69 @@ export default function OrdersShow({
                                             )}
                                         />
                                     </div>
-                                </div>
-                                <Info
-                                    label="Nomor invoice"
-                                    value={order.payment_request?.invoice_no}
-                                />
-                                <Info
-                                    label="Nominal invoice"
-                                    value={money(
-                                        order.payment_request?.nominal,
-                                    )}
-                                />
-                                {paymentAccount && (
-                                    <div className="rounded-md border p-3 sm:col-span-2 xl:col-span-3">
-                                        <div className="mb-2 font-medium">Rekening notaris</div>
-                                        <div className="grid gap-2 sm:grid-cols-3">
-                                            <Info label="Bank" value={paymentAccount.bank_name} />
-                                            <Info label="Nomor rekening" value={paymentAccount.bank_account_number} />
-                                            <Info label="Atas nama" value={paymentAccount.bank_account_name} />
+                                    <div className="mt-4 border-t pt-3">
+                                        <div className="text-sm text-muted-foreground">
+                                            Nominal invoice
+                                        </div>
+                                        <div className="mt-1 text-xl font-semibold tracking-tight">
+                                            {money(
+                                                order.payment_request?.nominal,
+                                            )}
                                         </div>
                                     </div>
+                                </section>
+                                {paymentAccount && (
+                                    <section className="rounded-md border p-4">
+                                        <h3 className="text-sm font-medium">
+                                            Rekening notaris
+                                        </h3>
+                                        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                                            <Info
+                                                label="Bank"
+                                                value={paymentAccount.bank_name}
+                                            />
+                                            <Info
+                                                label="Nomor rekening"
+                                                value={
+                                                    paymentAccount.bank_account_number
+                                                }
+                                            />
+                                            <Info
+                                                label="Atas nama"
+                                                value={
+                                                    paymentAccount.bank_account_name
+                                                }
+                                            />
+                                        </div>
+                                    </section>
                                 )}
-                                <Info
-                                    label="Skema pembayaran"
-                                    value={
-                                        order.payment_request
-                                            ?.skema_pembayaran ??
-                                        order.skema_pembayaran
-                                    }
-                                />
-                                <Info
-                                    label="Diajukan"
-                                    value={formatTimelineDate(
-                                        order.payment_request?.requested_at,
-                                    )}
-                                />
-                                <div className="rounded-md border bg-muted/20 p-3 sm:col-span-2 xl:col-span-3">
-                                    <div className="text-sm text-muted-foreground">
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <Info
+                                        label="Skema pembayaran"
+                                        value={
+                                            order.payment_request?.skema_pembayaran ??
+                                            order.skema_pembayaran
+                                        }
+                                    />
+                                    <Info
+                                        label="Diajukan"
+                                        value={formatTimelineDate(
+                                            order.payment_request?.requested_at,
+                                        )}
+                                    />
+                                </div>
+                                <section className="rounded-md border bg-muted/20 p-4">
+                                        <div className="text-sm text-muted-foreground">
                                         Catatan notaris
                                     </div>
                                     <p className="mt-1 whitespace-pre-wrap text-sm font-medium">
                                         {order.payment_request?.catatan_notaris ||
-                                            '-'}
+                                            'Tidak ada catatan.'}
                                     </p>
-                                </div>
+                                </section>
                                 {order.payment_request &&
                                     paymentBlockers.length > 0 && (
-                                        <div className="sm:col-span-2 xl:col-span-3">
+                                        <div>
                                             <SimActionAlert
                                                 tone="danger"
                                                 title="Belum memenuhi syarat pembayaran"
@@ -1112,7 +1136,7 @@ export default function OrdersShow({
                                         </div>
                                     )}
                                 {!order.payment_request && (
-                                    <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">
+                                    <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
                                         Belum ada pengajuan pembayaran dari
                                         notaris.
                                     </div>
@@ -1122,34 +1146,49 @@ export default function OrdersShow({
                                 {canVerifyPayment && (
                                     <form
                                         onSubmit={submitVerification}
-                                        className="sim-metric grid gap-3 self-start"
+                                        className="grid content-start gap-4 self-start rounded-md border p-4"
                                     >
-                                        <div className="font-medium">
-                                            Verifikasi admin
+                                        <div>
+                                            <h3 className="font-medium">
+                                                Verifikasi invoice
+                                            </h3>
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                Periksa rincian invoice dan catatan
+                                                Notaris sebelum menyimpan keputusan.
+                                            </p>
                                         </div>
-                                        <SimSelect
-                                            value={verification.data.decision}
-                                            onChange={(value) =>
-                                                verification.setData(
-                                                    'decision',
-                                                    value,
-                                                )
-                                            }
-                                            options={[
-                                                {
-                                                    value: 'verify',
-                                                    label: 'Verifikasi',
-                                                },
-                                                {
-                                                    value: 'reject',
-                                                    label: 'Tolak admin',
-                                                },
-                                            ]}
-                                        />
+                                        <div className="grid gap-2">
+                                            <div className="text-sm font-medium">
+                                                Keputusan
+                                            </div>
+                                            <SimSelect
+                                                value={verification.data.decision}
+                                                onChange={(value) =>
+                                                    verification.setData(
+                                                        'decision',
+                                                        value,
+                                                    )
+                                                }
+                                                options={[
+                                                    {
+                                                        value: 'verify',
+                                                        label: 'Verifikasi',
+                                                    },
+                                                    {
+                                                        value: 'reject',
+                                                        label: 'Tolak admin',
+                                                    },
+                                                ]}
+                                            />
+                                        </div>
                                         {verification.data.decision ===
                                             'reject' && (
-                                            <>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="payment-rejection-note">
+                                                    Alasan penolakan
+                                                </Label>
                                                 <textarea
+                                                    id="payment-rejection-note"
                                                     className="sim-input min-h-20 py-2"
                                                     value={
                                                         verification.data
@@ -1169,7 +1208,7 @@ export default function OrdersShow({
                                                             .catatan_verifikasi
                                                     }
                                                 />
-                                            </>
+                                            </div>
                                         )}
                                         <Button
                                             className="w-fit"
@@ -1184,7 +1223,7 @@ export default function OrdersShow({
                                 {canApprovePayment && (
                                     <form
                                         onSubmit={submitPaymentApproval}
-                                        className="sim-metric grid gap-3 self-start"
+                                        className="grid content-start gap-4 self-start rounded-md border p-4"
                                     >
                                         <div className="font-medium">
                                             Persetujuan pembayaran
@@ -1237,7 +1276,7 @@ export default function OrdersShow({
                                 {canUploadPaymentProof && (
                                     <form
                                         onSubmit={submitPaymentProof}
-                                        className="sim-metric grid gap-3 self-start"
+                                        className="grid content-start gap-4 self-start rounded-md border p-4"
                                     >
                                         <div className="font-medium">Unggah bukti pelunasan</div>
                                         <p className="text-sm text-muted-foreground">
