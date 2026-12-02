@@ -1029,7 +1029,7 @@ export default function OrdersShow({
                             </div>
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
-                        <div className={`grid items-start gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]' : ''}`}>
+                        <div className={`grid items-start gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.85fr)]' : ''}`}>
                             <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
                                 <div>
                                     <div className="text-sm text-muted-foreground">
