@@ -2901,7 +2901,7 @@ function DraftOrderForm({
                     />
                 </DraftField>
                 <DraftField
-                    label="Tanggal akad"
+                    label="Tanggal akad (realisasi)"
                     required
                     invalid={!draft.data.tgl_realisasi}
                     error={draft.errors.tgl_realisasi}
@@ -2913,6 +2913,7 @@ function DraftOrderForm({
                             draft.setData('tgl_realisasi', event.target.value)
                         }
                     />
+                    {!draft.data.tgl_realisasi && <p className="text-xs text-muted-foreground">Belum realisasi</p>}
                 </DraftField>
                 <DraftField
                     label="Tanggal masuk notaris"
@@ -3672,7 +3673,7 @@ function OrderTrackingHero({
                         )}
                         <SummaryInfo label="Plafon" value={money(order.plafon)} />
                         <SummaryInfo
-                            label="Tanggal akad"
+                            label="Tanggal akad (realisasi)"
                             value={formatTimelineDate(order.tgl_realisasi)}
                         />
                         <SummaryInfo

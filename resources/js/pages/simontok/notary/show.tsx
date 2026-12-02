@@ -532,7 +532,7 @@ export default function NotaryOrdersShow({
                             <div className="grid gap-4 p-4 md:grid-cols-2 lg:grid-cols-4">
                                 <Info label="Nama nasabah" value={order.customer_name} />
                                 <Info label="Nomor rekening" value={order.no_rekening} />
-                                <Info label="Tanggal akad" value={dateOnly(order.tgl_realisasi)} />
+                                <Info label="Tanggal akad (realisasi)" value={dateOnly(order.tgl_realisasi) || 'Belum realisasi'} />
                                 <Info label="Nominal pengikatan" value={money(order.nominal)} />
                                 <Info label="Skema pembayaran" value={order.skema_pembayaran} />
                             </div>

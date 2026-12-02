@@ -115,7 +115,7 @@ export default function OrdersEdit({ order, branches, notaries, jobTypes, collat
                     </Field>
                     <Field label="Nama nasabah" error={errors.customer_name}><Input value={data.customer_name} onChange={(e) => setData('customer_name', e.target.value)} /></Field>
                     <Field label="No rekening" error={errors.no_rekening}><Input value={data.no_rekening} onChange={(e) => setData('no_rekening', e.target.value)} /></Field>
-                    <Field label="Tanggal akad"><Input type="date" value={data.tgl_realisasi} onChange={(e) => setData('tgl_realisasi', e.target.value)} /></Field>
+                    <Field label="Tanggal akad (realisasi)"><Input type="date" value={data.tgl_realisasi} onChange={(e) => setData('tgl_realisasi', e.target.value)} />{!data.tgl_realisasi && <p className="text-xs text-muted-foreground">Belum realisasi</p>}</Field>
                     <Field label="Tanggal masuk notaris" error={errors.tgl_masuk_notaris}><Input type="date" value={data.tgl_masuk_notaris} onChange={(e) => setData('tgl_masuk_notaris', e.target.value)} /></Field>
                     <Field label="Plafon"><RupiahInput value={data.plafon} onChange={(value) => setData('plafon', value)} /></Field>
                     <Field label="Nominal pengikatan"><RupiahInput value={data.nominal} onChange={(value) => setData('nominal', value)} /></Field>
