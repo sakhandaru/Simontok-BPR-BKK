@@ -737,13 +737,13 @@ export default function NotaryOrdersShow({
                         {!canAddProgress && (
                             <div className="flex flex-wrap gap-2">
                                 {canRequestAdditionalDocuments && (
-                                    <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
+                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setDocumentRequestOpen(true)}>
                                         <FileText className="size-4" />
                                         Minta dokumen tambahan
                                     </Button>
                                 )}
                                 {canExtendCovernote && (
-                                    <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
+                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setCovernoteOpen(true)}>
                                         <Save className="size-4" />
                                         Perpanjang covernote
                                     </Button>
@@ -1049,13 +1049,13 @@ export default function NotaryOrdersShow({
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex flex-wrap gap-2">
                                 {canViewDocuments && canRequestAdditionalDocuments && (
-                                    <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
+                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setDocumentRequestOpen(true)}>
                                         <FileText className="size-4" />
                                         Minta dokumen tambahan
                                     </Button>
                                 )}
                                 {canViewDocuments && canExtendCovernote && (
-                                    <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
+                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setCovernoteOpen(true)}>
                                         <Save className="size-4" />
                                         Perpanjang covernote
                                     </Button>
