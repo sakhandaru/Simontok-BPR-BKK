@@ -30,7 +30,6 @@ type OrderForm = {
     notary_id: string;
     customer_name: string;
     no_rekening: string;
-    tgl_masuk_notaris: string;
     tgl_realisasi: string;
     plafon: string;
     nominal: string;
@@ -60,7 +59,6 @@ export default function OrdersEdit({ order, branches, notaries, jobTypes, collat
         notary_id: String(order.notary_id ?? ''),
         customer_name: order.customer_name ?? '',
         no_rekening: order.no_rekening ?? '',
-        tgl_masuk_notaris: dateOnly(order.tgl_masuk_notaris),
         tgl_realisasi: dateOnly(order.tgl_realisasi),
         plafon: order.plafon ?? '',
         nominal: order.nominal ?? '',
@@ -116,7 +114,6 @@ export default function OrdersEdit({ order, branches, notaries, jobTypes, collat
                     <Field label="Nama nasabah" error={errors.customer_name}><Input value={data.customer_name} onChange={(e) => setData('customer_name', e.target.value)} /></Field>
                     <Field label="No rekening" error={errors.no_rekening}><Input value={data.no_rekening} onChange={(e) => setData('no_rekening', e.target.value)} /></Field>
                     <Field label="Tanggal akad (realisasi)"><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">{data.tgl_realisasi ? new Date(`${data.tgl_realisasi}T00:00:00`).toLocaleDateString('id-ID') : 'Belum realisasi'}</div></Field>
-                    <Field label="Tanggal masuk notaris" error={errors.tgl_masuk_notaris}><Input type="date" value={data.tgl_masuk_notaris} onChange={(e) => setData('tgl_masuk_notaris', e.target.value)} /></Field>
                     <Field label="Plafon"><RupiahInput value={data.plafon} onChange={(value) => setData('plafon', value)} /></Field>
                     <Field label="Nominal pengikatan"><RupiahInput value={data.nominal} onChange={(value) => setData('nominal', value)} /></Field>
                     <Field label="Skema pembayaran"><SimSelect value={data.skema_pembayaran} options={['Bayar awal', 'Bayar sebagian', 'Bayar setelah selesai'].map((value) => ({ value, label: value }))} placeholder="Pilih skema pembayaran" onChange={(value) => setData('skema_pembayaran', value)} /></Field>

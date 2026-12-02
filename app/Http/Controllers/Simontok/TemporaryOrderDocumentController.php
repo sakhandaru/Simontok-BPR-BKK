@@ -53,7 +53,7 @@ class TemporaryOrderDocumentController extends Controller
             'context.collaterals.*.id' => ['nullable', 'integer'],
             'context.collaterals.*.draft_key' => ['nullable', 'uuid'],
         ])->validate()['context'];
-        $context = Arr::only($context, ['core_account_id', 'branch_id', 'notary_id', 'customer_name', 'no_rekening', 'tgl_masuk_notaris', 'tgl_realisasi', 'plafon', 'nominal', 'skema_pembayaran', 'keterangan', 'collaterals', 'customer_marital_status']);
+        $context = Arr::only($context, ['core_account_id', 'branch_id', 'notary_id', 'customer_name', 'no_rekening', 'tgl_realisasi', 'plafon', 'nominal', 'skema_pembayaran', 'keterangan', 'collaterals', 'customer_marital_status']);
         $collateralIndex = $data['collateral_index'] ?? null;
         $collateral = $collateralIndex === null ? null : ($context['collaterals'][$collateralIndex] ?? null);
         if ($collateralIndex !== null && (! $collateral || TemporaryOrderDocuments::collateralKey($collateral) === 'draft:')) {

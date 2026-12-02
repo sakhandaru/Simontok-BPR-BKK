@@ -299,10 +299,8 @@ export default function NotaryOrdersShow({
                     />
                     <Info label="Plafon" value={money(order.plafon)} />
                     <Info
-                        label="Tanggal masuk notaris"
-                        value={dateOnly(
-                            order.tgl_masuk_notaris ?? order.sent_to_notary_at,
-                        )}
+                        label="Tanggal mulai SLA"
+                        value={dateOnly(order.tgl_masuk_notaris) || 'Menunggu persetujuan covernote'}
                     />
                 </section>
 

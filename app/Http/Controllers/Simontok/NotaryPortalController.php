@@ -444,7 +444,6 @@ class NotaryPortalController extends Controller
 
             $order->update([
                 'status' => TrackAStatus::PersiapanPekerjaan,
-                'tgl_masuk_notaris' => $order->tgl_masuk_notaris ?? today(),
             ]);
             $order->collaterals()->update(['doc_status' => TrackBDocStatus::DokumenValid]);
 
@@ -550,8 +549,21 @@ class NotaryPortalController extends Controller
             'status' => TrackAStatus::CovernoteDisetujui,
             'covernote_approved_at' => $approvedAt,
             'covernote_approved_by' => $request->user()->id,
+            'tgl_masuk_notaris' => $approvedAt->toDateString(),
             'komitmen_penyelesaian' => $commitmentDate,
+            'sla_due_at' => $approvedAt->copy()->addDays((int) $jobs->sum('sla_days')),
         ]);
+        foreach ($order->collaterals as $collateral) {
+            $jobDueDates = $collateral->jobs->map(function ($job) use ($approvedAt) {
+                $dueAt = $job->sla_days === null
+                    ? null
+                    : $approvedAt->copy()->addDays((int) $job->sla_days);
+                $job->update(['sla_due_at' => $dueAt]);
+
+                return $dueAt;
+            })->filter();
+            $collateral->update(['sla_due_at' => $jobDueDates->max()]);
+        }
         $order->collaterals()->update([
             'covernote_no' => $order->covernote_no,
             'covernote_start' => $order->covernote_start,

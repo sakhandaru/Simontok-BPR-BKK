@@ -93,7 +93,6 @@ type OrderDraft = {
     notary_id: string;
     customer_name: string;
     no_rekening: string;
-    tgl_masuk_notaris: string;
     tgl_realisasi: string;
     plafon: string;
     nominal: string;
@@ -2902,24 +2901,6 @@ function DraftOrderForm({
                         {draft.data.tgl_realisasi ? formatTimelineDate(draft.data.tgl_realisasi) : 'Belum realisasi'}
                     </div>
                 </DraftField>
-                <DraftField
-                    label="Tanggal masuk notaris"
-                    error={draft.errors.tgl_masuk_notaris}
-                >
-                    <Input
-                        type="date"
-                        value={draft.data.tgl_masuk_notaris}
-                        onChange={(event) =>
-                            draft.setData(
-                                'tgl_masuk_notaris',
-                                event.target.value,
-                            )
-                        }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                        Menjadi titik awal perhitungan SLA.
-                    </p>
-                </DraftField>
                 <DraftField label="Nominal pengikatan">
                     <RupiahInput
                         value={draft.data.nominal}
@@ -3388,7 +3369,6 @@ function orderDraftFrom(order: any): OrderDraft {
         notary_id: String(order.notary_id ?? ''),
         customer_name: order.customer_name ?? '',
         no_rekening: order.no_rekening ?? '',
-        tgl_masuk_notaris: dateInput(order.tgl_masuk_notaris),
         tgl_realisasi: dateInput(order.tgl_realisasi),
         plafon: order.plafon ?? '',
         nominal: order.nominal ?? '',
