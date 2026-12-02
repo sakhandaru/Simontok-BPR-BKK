@@ -1029,7 +1029,7 @@ export default function OrdersShow({
                             </div>
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
-                        <div className={`grid gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-2' : ''}`}>
+                        <div className={`grid items-start gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]' : ''}`}>
                             <div className="grid gap-3 text-sm sm:grid-cols-2">
                                 <div>
                                     <div className="text-sm text-muted-foreground">
@@ -1077,17 +1077,20 @@ export default function OrdersShow({
                                     }
                                 />
                                 <Info
-                                    label="Catatan notaris"
-                                    value={
-                                        order.payment_request?.catatan_notaris
-                                    }
-                                />
-                                <Info
                                     label="Diajukan"
                                     value={formatTimelineDate(
                                         order.payment_request?.requested_at,
                                     )}
                                 />
+                                <div className="rounded-md border bg-muted/20 p-3 sm:col-span-2">
+                                    <div className="text-sm text-muted-foreground">
+                                        Catatan notaris
+                                    </div>
+                                    <p className="mt-1 whitespace-pre-wrap text-sm font-medium">
+                                        {order.payment_request?.catatan_notaris ||
+                                            '-'}
+                                    </p>
+                                </div>
                                 {order.payment_request &&
                                     paymentBlockers.length > 0 && (
                                         <div className="sm:col-span-2">
@@ -1115,11 +1118,11 @@ export default function OrdersShow({
                                     </div>
                                 )}
                             </div>
-                            <div className="grid gap-4">
+                            <div className="grid content-start gap-4">
                                 {canVerifyPayment && (
                                     <form
                                         onSubmit={submitVerification}
-                                        className="sim-metric grid gap-3"
+                                        className="sim-metric grid gap-3 self-start"
                                     >
                                         <div className="font-medium">
                                             Verifikasi admin
@@ -1181,7 +1184,7 @@ export default function OrdersShow({
                                 {canApprovePayment && (
                                     <form
                                         onSubmit={submitPaymentApproval}
-                                        className="sim-metric grid gap-3"
+                                        className="sim-metric grid gap-3 self-start"
                                     >
                                         <div className="font-medium">
                                             Persetujuan pembayaran
@@ -1234,7 +1237,7 @@ export default function OrdersShow({
                                 {canUploadPaymentProof && (
                                     <form
                                         onSubmit={submitPaymentProof}
-                                        className="sim-metric grid gap-3"
+                                        className="sim-metric grid gap-3 self-start"
                                     >
                                         <div className="font-medium">Unggah bukti pelunasan</div>
                                         <p className="text-sm text-muted-foreground">
