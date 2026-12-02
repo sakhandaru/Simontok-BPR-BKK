@@ -1030,7 +1030,7 @@ export default function OrdersShow({
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
                         <div className={`grid items-start gap-4 p-4 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]' : ''}`}>
-                            <div className="grid gap-3 text-sm sm:grid-cols-2">
+                            <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
                                 <div>
                                     <div className="text-sm text-muted-foreground">
                                         Status
@@ -1059,7 +1059,7 @@ export default function OrdersShow({
                                     )}
                                 />
                                 {paymentAccount && (
-                                    <div className="rounded-md border p-3 sm:col-span-2">
+                                    <div className="rounded-md border p-3 sm:col-span-2 xl:col-span-3">
                                         <div className="mb-2 font-medium">Rekening notaris</div>
                                         <div className="grid gap-2 sm:grid-cols-3">
                                             <Info label="Bank" value={paymentAccount.bank_name} />
@@ -1082,7 +1082,7 @@ export default function OrdersShow({
                                         order.payment_request?.requested_at,
                                     )}
                                 />
-                                <div className="rounded-md border bg-muted/20 p-3 sm:col-span-2">
+                                <div className="rounded-md border bg-muted/20 p-3 sm:col-span-2 xl:col-span-3">
                                     <div className="text-sm text-muted-foreground">
                                         Catatan notaris
                                     </div>
@@ -1093,7 +1093,7 @@ export default function OrdersShow({
                                 </div>
                                 {order.payment_request &&
                                     paymentBlockers.length > 0 && (
-                                        <div className="sm:col-span-2">
+                                        <div className="sm:col-span-2 xl:col-span-3">
                                             <SimActionAlert
                                                 tone="danger"
                                                 title="Belum memenuhi syarat pembayaran"
@@ -1112,7 +1112,7 @@ export default function OrdersShow({
                                         </div>
                                     )}
                                 {!order.payment_request && (
-                                    <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                                    <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">
                                         Belum ada pengajuan pembayaran dari
                                         notaris.
                                     </div>
