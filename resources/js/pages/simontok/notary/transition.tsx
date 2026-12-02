@@ -89,13 +89,16 @@ export default function NotaryOrderTransition({
     };
 
     const addFee = () => {
-        fees.setData('fees', [...fees.data.fees, {
+        const next = [...fees.data.fees];
+        const finalIndex = next.findIndex((fee: any) => fee.is_auto_final);
+        next.splice(finalIndex < 0 ? next.length : finalIndex, 0, {
             id: null,
             order_collateral_id: Number(firstCollateral?.id),
             job_type_step_id: null,
             step_name: '',
             amount: 0,
-        }]);
+        });
+        fees.setData('fees', next);
     };
 
     const removeFee = (index: number) => fees.setData('fees', fees.data.fees.filter((_: any, feeIndex: number) => feeIndex !== index));
@@ -222,7 +225,7 @@ export default function NotaryOrderTransition({
                     ) : (
                         <form onSubmit={submitStepFees} className="p-4">
                             <div className="divide-y rounded-md border">
-                                {fees.data.fees.map((fee: any, index: number) => (
+                                {fees.data.fees.map((fee: any, index: number) => fee.is_auto_final ? null : (
                                     <div key={fee.id ?? `new-${index}`} className="grid gap-3 p-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
                                         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.8fr)]">
                                             <div className="grid gap-1"><Label>{fee.is_auto_final ? 'Langkah otomatis' : 'Nama langkah'}</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">Selesai</div> : <Input value={fee.step_name} onChange={(event) => updateFee(index, 'step_name', event.target.value)} placeholder="Contoh: Pemeriksaan dokumen" />}</div>
