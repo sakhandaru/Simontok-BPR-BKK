@@ -855,14 +855,26 @@ export default function OrdersShow({
                             <div><div className="text-sm text-muted-foreground">Tambahan langkah</div><div className="mt-1 font-medium">{money(serviceFee.steps)}</div></div>
                             <div><div className="text-sm text-muted-foreground">Total disetujui</div><div className="mt-1 font-semibold">{money(serviceFee.total)}</div></div>
                         </div>
-                        <div className="grid gap-3 border-t p-4 md:grid-cols-2">
-                            {stepFees.map((fee) => (
-                                <div key={fee.id ?? `${fee.order_collateral_id}-${fee.job_type_step_id}`} className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
-                                    <div><div className="font-medium">{fee.step_name}</div><div className="text-xs text-muted-foreground">{order.collaterals.find((item: any) => item.id === fee.order_collateral_id)?.job_type?.name ?? 'Pekerjaan'}</div></div>
-                                    <div className="font-medium">{money(fee.amount)}</div>
-                                </div>
-                            ))}
-                        </div>
+                        <details className="group border-t">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3">
+                                <span className="font-medium">Rincian langkah ({stepFees.length})</span>
+                                <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    {money(serviceFee.steps)}
+                                    <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                                </span>
+                            </summary>
+                            <div className="px-4 pb-2">
+                                {stepFees.map((fee) => (
+                                    <div key={fee.id ?? `${fee.order_collateral_id}-${fee.job_type_step_id}`} className="flex items-center justify-between gap-4 border-t py-3 text-sm">
+                                        <div>
+                                            <div className="font-medium">{fee.step_name}</div>
+                                            <div className="text-xs text-muted-foreground">{order.collaterals.find((item: any) => item.id === fee.order_collateral_id)?.job_type?.name ?? 'Pekerjaan'}</div>
+                                        </div>
+                                        <div className="shrink-0 font-medium">{money(fee.amount)}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </details>
                         <div className="grid gap-3 border-t p-4 text-sm md:grid-cols-[1fr_auto] md:items-center">
                             <div>
                                 <div className="font-medium">Covernote order · {order.covernote_no ?? '-'}</div>
