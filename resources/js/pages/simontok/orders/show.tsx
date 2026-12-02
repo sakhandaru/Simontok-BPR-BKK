@@ -195,43 +195,20 @@ export default function OrdersShow({
     const [documentError, setDocumentError] = useState('');
     const [documentToDelete, setDocumentToDelete] = useState<PendingDocument | null>(null);
     const [submitProcessing, setSubmitProcessing] = useState(false);
-    const [discardingDraft, setDiscardingDraft] = useState(false);
-    const [leaveDraftVisit, setLeaveDraftVisit] = useState<any | null>(null);
     const allowNavigation = useRef(false);
 
     useEffect(() => {
         if (!canEdit || (!draft.isDirty && pendingDocuments.length === 0 && !documentBusy) || submitProcessing) return;
 
-        const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-            if (allowNavigation.current) return;
-            event.preventDefault();
-            event.returnValue = 'Order belum diajukan untuk approval.';
-        };
         const removeBeforeVisit = router.on('before', (event) => {
             if (allowNavigation.current) return;
             if (event.detail.visit.prefetch) return;
             event.preventDefault();
-            setLeaveDraftVisit(event.detail.visit);
-        });
-
-        window.addEventListener('beforeunload', warnBeforeLeaving);
-        return () => {
-            window.removeEventListener('beforeunload', warnBeforeLeaving);
-            removeBeforeVisit();
-        };
-    }, [canEdit, draft.isDirty, pendingDocuments.length, documentBusy, submitProcessing]);
-
-    const continueLeavingDraft = () => {
-        const visit = leaveDraftVisit;
-        if (!visit) return;
-
-        setDiscardingDraft(true);
-        router.delete('/orders/' + order.id + '/draft', {
-            preserveScroll: true,
-            onSuccess: () => {
-                allowNavigation.current = true;
-                setLeaveDraftVisit(null);
-                router.visit(visit.url, {
+            const visit = event.detail.visit;
+            allowNavigation.current = true;
+            router.delete('/orders/' + order.id + '/draft', {
+                preserveScroll: true,
+                onSuccess: () => router.visit(visit.url, {
                     method: visit.method,
                     data: visit.data,
                     replace: visit.replace,
@@ -252,11 +229,15 @@ export default function OrdersShow({
                     preserveErrors: visit.preserveErrors,
                     invalidateCacheTags: visit.invalidateCacheTags,
                     viewTransition: visit.viewTransition,
-                });
-            },
-            onFinish: () => setDiscardingDraft(false),
+                }),
+                onError: () => { allowNavigation.current = false; },
+            });
         });
-    };
+
+        return () => {
+            removeBeforeVisit();
+        };
+    }, [canEdit, draft.isDirty, pendingDocuments.length, documentBusy, submitProcessing]);
 
     const selectCoreAccount = (account: CoreAccount) => {
         const branch = branches.find((item) => item.code === account.branch.code);
@@ -2456,38 +2437,6 @@ export default function OrdersShow({
                             </Button>
                         </DialogFooter>
                     </form>
-                </DialogContent>
-            </Dialog>
-            <Dialog
-                open={Boolean(leaveDraftVisit)}
-                onOpenChange={(open) => !open && setLeaveDraftVisit(null)}
-            >
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Keluar dari pengisian order?</DialogTitle>
-                        <DialogDescription>
-                            Draft order akan dihapus jika kamu keluar.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="flex-col sm:flex-col sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => setLeaveDraftVisit(null)}
-                        >
-                            Tetap isi order
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            className="w-full"
-                            onClick={continueLeavingDraft}
-                            disabled={discardingDraft}
-                        >
-                            {discardingDraft ? 'Keluar...' : 'Keluar'}
-                        </Button>
-                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>
