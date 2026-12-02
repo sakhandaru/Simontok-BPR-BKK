@@ -476,7 +476,6 @@ class NotaryPortalController extends Controller
             'covernote_no' => ['required', 'string', 'max:255'],
             'covernote_start' => ['required', 'date'],
             'covernote_end' => ['required', 'date', 'after_or_equal:covernote_start'],
-            'komitmen_penyelesaian' => ['required', 'date', 'after_or_equal:today'],
             'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ]);
         $path = $request->file('file')->store("documents/{$order->order_no}/covernote", 'local');
@@ -487,7 +486,6 @@ class NotaryPortalController extends Controller
                 'covernote_start' => $data['covernote_start'],
                 'covernote_end' => $data['covernote_end'],
                 'covernote_file_path' => $path,
-                'komitmen_penyelesaian' => $data['komitmen_penyelesaian'],
             ]);
             DocumentArchiveService::archiveFile($request, Order::class, $order->id, 'covernote', 'covernote', 'covernote', 'Covernote', basename($path), $path, $request->file('file')->getSize(), [
                 'order_id' => $order->id,
@@ -513,7 +511,6 @@ class NotaryPortalController extends Controller
         abort_unless($order->collaterals->every(fn ($collateral) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_id === $collateral->id)), 422, 'Tambahkan minimal satu langkah untuk setiap agunan.');
         abort_unless($order->stepFees->every(fn (OrderStepFee $fee) => filled($fee->step_name)), 422, 'Nama langkah pekerjaan belum lengkap.');
         abort_unless(filled($order->covernote_no) && $order->covernote_start !== null && $order->covernote_end !== null && filled($order->covernote_file_path), 422, 'Simpan covernote order terlebih dahulu.');
-        abort_unless($order->komitmen_penyelesaian !== null, 422, 'Isi tanggal komitmen penyelesaian pada covernote terlebih dahulu.');
 
         DB::transaction(function () use ($request, $order): void {
             $before = $order->status;
@@ -540,12 +537,21 @@ class NotaryPortalController extends Controller
         if ($order->status === TrackAStatus::MenungguApprovalCovernoteKepalaCabang) {
             abort_unless(in_array($request->user()->roleCode(), ['kabid_ops_cabang', 'kadiv_ops_pusat'], true), 403);
         }
-        $order->load(['collaterals.jobType.steps', 'stepFees']);
+        $order->load(['collaterals.jobs', 'collaterals.jobType.steps', 'stepFees']);
         abort_unless($order->collaterals->every(fn ($collateral) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_id === $collateral->id)), 422, 'Biaya belum lengkap untuk setiap agunan.');
         abort_unless($order->stepFees->every(fn (OrderStepFee $fee) => filled($fee->step_name)), 422, 'Nama langkah pekerjaan belum lengkap.');
+        $jobs = $order->collaterals->flatMap->jobs;
+        abort_unless($jobs->isNotEmpty() && $jobs->every(fn ($job) => $job->sla_days !== null), 422, 'SLA belum tersedia untuk seluruh pekerjaan.');
         abort_unless(filled($order->covernote_no) && $order->covernote_start !== null && $order->covernote_end !== null && filled($order->covernote_file_path), 422, 'Covernote order belum lengkap.');
         $before = $order->status;
-        $order->update(['status' => TrackAStatus::CovernoteDisetujui, 'covernote_approved_at' => now(), 'covernote_approved_by' => $request->user()->id]);
+        $approvedAt = now();
+        $commitmentDate = $approvedAt->copy()->addDays((int) $jobs->sum('sla_days'))->toDateString();
+        $order->update([
+            'status' => TrackAStatus::CovernoteDisetujui,
+            'covernote_approved_at' => $approvedAt,
+            'covernote_approved_by' => $request->user()->id,
+            'komitmen_penyelesaian' => $commitmentDate,
+        ]);
         $order->collaterals()->update([
             'covernote_no' => $order->covernote_no,
             'covernote_start' => $order->covernote_start,
