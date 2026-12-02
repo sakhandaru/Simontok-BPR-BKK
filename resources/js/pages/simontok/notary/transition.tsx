@@ -136,7 +136,7 @@ export default function NotaryOrderTransition({
                         <p className="mt-1 text-sm text-muted-foreground">{order.order_no} · {order.customer_name} · {order.no_rekening}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        {canEditTransition && <Button type="button" disabled={!agreement?.acknowledged || !feesComplete || !covernoteReady} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>}
+                        <Button type="button" disabled={!canEditTransition || !agreement?.acknowledged || !feesComplete || !covernoteReady} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>
                         <Button variant="outline" asChild>
                             <Link href="/notary/orders"><ArrowLeft className="size-4" /> Kembali</Link>
                         </Button>
