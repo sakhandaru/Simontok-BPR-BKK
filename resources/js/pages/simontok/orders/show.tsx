@@ -2464,20 +2464,11 @@ export default function OrdersShow({
             >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <div className="mb-1 flex size-10 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            <AlertCircle className="size-5" />
-                        </div>
                         <DialogTitle>Keluar dari pengisian order?</DialogTitle>
                         <DialogDescription>
-                            Order ini belum diajukan untuk approval. Data yang
-                            sedang diisi belum dihitung sebagai order aktif.
+                            Draft order akan dihapus jika kamu keluar.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-200">
-                            Jika keluar sekarang, draft order dan dokumen
-                            sementara yang sudah diunggah akan dihapus. Data
-                            tersebut tidak dapat dipulihkan.
-                    </div>
                     <DialogFooter className="flex-col sm:flex-col sm:justify-end">
                         <Button
                             type="button"
@@ -2494,7 +2485,7 @@ export default function OrdersShow({
                             onClick={continueLeavingDraft}
                             disabled={discardingDraft}
                         >
-                            {discardingDraft ? 'Membatalkan draft...' : 'Keluar dan hapus draft'}
+                            {discardingDraft ? 'Keluar...' : 'Keluar'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
