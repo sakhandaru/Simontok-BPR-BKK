@@ -729,22 +729,27 @@ export default function NotaryOrdersShow({
                     </>
                 )}
 
-                {canViewDocuments && (canRequestAdditionalDocuments || canExtendCovernote) && (
+                {canViewDocuments &&
+                    ((canRequestAdditionalDocuments && (order.document_requests?.length ?? 0) > 0) ||
+                        (Boolean(latestRejectedCovernoteExtension) && canExtendCovernote) ||
+                        (!canAddProgress && (canRequestAdditionalDocuments || canExtendCovernote))) && (
                     <section className="sim-panel space-y-4 p-4">
-                        <div className="flex flex-wrap gap-2">
-                            {canRequestAdditionalDocuments && (
-                                <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
-                                    <FileText className="size-4" />
-                                    Minta dokumen tambahan
-                                </Button>
-                            )}
-                            {canExtendCovernote && (
-                                <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
-                                    <Save className="size-4" />
-                                    Perpanjang covernote
-                                </Button>
-                            )}
-                        </div>
+                        {!canAddProgress && (
+                            <div className="flex flex-wrap gap-2">
+                                {canRequestAdditionalDocuments && (
+                                    <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
+                                        <FileText className="size-4" />
+                                        Minta dokumen tambahan
+                                    </Button>
+                                )}
+                                {canExtendCovernote && (
+                                    <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
+                                        <Save className="size-4" />
+                                        Perpanjang covernote
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                         {latestRejectedCovernoteExtension && canExtendCovernote && (
                             <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
                                 <div className="flex flex-wrap items-center gap-2 font-medium text-destructive">
@@ -1041,7 +1046,21 @@ export default function NotaryOrdersShow({
                                 </div>
                             )}
                         </div>
-                        <div className="mt-4 flex justify-end">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap gap-2">
+                                {canViewDocuments && canRequestAdditionalDocuments && (
+                                    <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
+                                        <FileText className="size-4" />
+                                        Minta dokumen tambahan
+                                    </Button>
+                                )}
+                                {canViewDocuments && canExtendCovernote && (
+                                    <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
+                                        <Save className="size-4" />
+                                        Perpanjang covernote
+                                    </Button>
+                                )}
+                            </div>
                             <Button disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
