@@ -415,7 +415,6 @@ export default function OrdersShow({
         draft.data.notary_id &&
         draft.data.customer_name &&
         draft.data.no_rekening &&
-        draft.data.tgl_realisasi &&
         draft.data.collaterals.length > 0 &&
         draft.data.collaterals.every((item) => item.nama_agunan && item.jobs.length > 0 && item.jobs.every((job) => job.job_type_id)),
     );
