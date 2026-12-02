@@ -73,6 +73,8 @@ export default function NotaryOrdersShow({
     const [evidencePreview, setEvidencePreview] = useState<any | null>(null);
     const [finalDocumentsPreview, setFinalDocumentsPreview] = useState<any[] | null>(null);
     const [paymentProofPreview, setPaymentProofPreview] = useState<any | null>(null);
+    const [documentRequestOpen, setDocumentRequestOpen] = useState(false);
+    const [covernoteOpen, setCovernoteOpen] = useState(false);
     const latestRejectedCovernoteExtension = order.collaterals
         .flatMap((collateral: any) => collateral.covernote_extensions ?? [])
         .filter((extension: any) => extension.status === 'ditolak')
@@ -229,7 +231,10 @@ export default function NotaryOrdersShow({
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => covernote.reset('new_end', 'catatan', 'file'),
+                onSuccess: () => {
+                    covernote.reset('new_end', 'catatan', 'file');
+                    setCovernoteOpen(false);
+                },
             },
         );
     };
@@ -237,7 +242,10 @@ export default function NotaryOrdersShow({
         event.preventDefault();
         documentRequest.post(`/notary/orders/${order.id}/document-requests`, {
             preserveScroll: true,
-            onSuccess: () => documentRequest.reset(),
+            onSuccess: () => {
+                documentRequest.reset();
+                setDocumentRequestOpen(false);
+            },
         });
     };
 
@@ -721,172 +729,149 @@ export default function NotaryOrdersShow({
                     </>
                 )}
 
-                {canViewDocuments && canRequestAdditionalDocuments && (
-                    <section className="sim-panel p-4">
-                        <h2 className="font-medium">Minta dokumen tambahan</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Ajukan dokumen yang perlu dilengkapi Admin Legal.
-                            Dokumen akan muncul setelah diunggah.
-                        </p>
-                        <form
-                            onSubmit={submitDocumentRequest}
-                            className="mt-4 grid gap-4 md:grid-cols-3"
-                        >
-                            <SimSelect
-                                value={documentRequest.data.order_collateral_id}
-                                onChange={(value) =>
-                                    documentRequest.setData(
-                                        'order_collateral_id',
-                                        value,
-                                    )
-                                }
-                                options={order.collaterals.map((item: any) => ({
-                                    value: String(item.id),
-                                    label: `${item.nama_agunan || 'Jenis agunan'} - ${item.agunan_id || `AGN-${item.id}`} - ${item.deskripsi_agunan || 'Tanpa deskripsi'}`,
-                                }))}
-                                placeholder="Agunan (opsional)"
-                            />
-                            <Input
-                                value={documentRequest.data.name}
-                                onChange={(event) =>
-                                    documentRequest.setData(
-                                        'name',
-                                        event.target.value,
-                                    )
-                                }
-                                placeholder="Nama dokumen yang diminta"
-                            />
-                            <Input
-                                value={documentRequest.data.reason}
-                                onChange={(event) =>
-                                    documentRequest.setData(
-                                        'reason',
-                                        event.target.value,
-                                    )
-                                }
-                                placeholder="Alasan/keterangan"
-                            />
-                            <Button
-                                className="w-fit"
-                                disabled={documentRequest.processing}
-                            >
-                                <Send className="size-4" />
-                                Kirim permintaan
-                            </Button>
-                        </form>
-                        <div className="mt-4 divide-y rounded-md border">
-                            {order.document_requests?.map((item: any) => (
-                                <div
-                                    key={item.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                                >
-                                    <span>
-                                        {item.name} - {item.reason}
-                                    </span>
-                                    <SimStatusBadge
-                                        label={
-                                            item.status === 'diunggah'
-                                                ? 'Dokumen tersedia'
-                                                : 'Menunggu Admin Legal'
-                                        }
-                                        tone={
-                                            item.status === 'diunggah'
-                                                ? 'success'
-                                                : 'warning'
-                                        }
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                {canExtendCovernote && (
-                    <details open className="sim-panel group">
-                        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 p-4 [&::-webkit-details-marker]:hidden">
-                            <div>
-                                <h2 className="font-medium">
+                {canViewDocuments && (canRequestAdditionalDocuments || canExtendCovernote) && (
+                    <section className="sim-panel space-y-4 p-4">
+                        <div className="flex flex-wrap gap-2">
+                            {canRequestAdditionalDocuments && (
+                                <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(true)}>
+                                    <FileText className="size-4" />
+                                    Minta dokumen tambahan
+                                </Button>
+                            )}
+                            {canExtendCovernote && (
+                                <Button type="button" variant="outline" onClick={() => setCovernoteOpen(true)}>
+                                    <Save className="size-4" />
                                     Perpanjang covernote
-                                </h2>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    Perpanjangan berlaku untuk seluruh order. Masa berlaku saat ini sampai {dateOnly(order.covernote_end) || dateOnly(order.collaterals?.[0]?.covernote_end)}.
-                                </p>
-                            </div>
-                            <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        {latestRejectedCovernoteExtension && (
-                            <div className="mx-4 mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                                </Button>
+                            )}
+                        </div>
+                        {latestRejectedCovernoteExtension && canExtendCovernote && (
+                            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
                                 <div className="flex flex-wrap items-center gap-2 font-medium text-destructive">
                                     <SimStatusBadge label="Ditolak Admin Legal" tone="danger" />
                                     <span>Perpanjangan sebelumnya perlu diperbaiki.</span>
                                 </div>
                                 <p className="mt-2 text-foreground">
-                                    Alasan Admin Legal:{' '}
-                                    {latestRejectedCovernoteExtension.rejection_reason || 'Admin Legal meminta perbaikan data atau dokumen.'}
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                    Perbarui data di bawah, lalu simpan sebagai pengajuan perpanjangan baru.
+                                    Alasan Admin Legal: {latestRejectedCovernoteExtension.rejection_reason || 'Admin Legal meminta perbaikan data atau dokumen.'}
                                 </p>
                             </div>
                         )}
-                        <form
-                            onSubmit={submitCovernote}
-                            className="border-t p-4"
-                        >
-                            <div className="mt-4 grid gap-4 md:grid-cols-2">
-                                <div className="grid gap-2">
-                                    <Label>Tanggal jatuh tempo baru</Label>
-                                    <Input
-                                        type="date"
-                                        value={covernote.data.new_end}
-                                        onChange={(event) =>
-                                            covernote.setData(
-                                                'new_end',
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                    <InputError
-                                        message={covernote.errors.new_end}
-                                    />
-                                </div>
-                                <div className="grid gap-2 md:col-span-2">
-                                    <Label>Catatan</Label>
-                                    <textarea
-                                        className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
-                                        value={covernote.data.catatan}
-                                        onChange={(event) =>
-                                            covernote.setData(
-                                                'catatan',
-                                                event.target.value,
-                                            )
-                                        }
-                                        placeholder="Catatan perpanjangan"
-                                    />
-                                </div>
-                                <div className="md:col-span-2">
-                                    <SimFileUpload
-                                        value={covernote.data.file}
-                                        onChange={(file) =>
-                                            covernote.setData('file', file)
-                                        }
-                                        label="Pilih surat perpanjangan"
-                                    />
-                                </div>
+                        {canRequestAdditionalDocuments && order.document_requests?.length > 0 && (
+                            <div className="divide-y rounded-md border">
+                                {order.document_requests.map((item: any) => (
+                                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                                        <span>{item.name} - {item.reason}</span>
+                                        <SimStatusBadge
+                                            label={item.status === 'diunggah' ? 'Dokumen tersedia' : 'Menunggu Admin Legal'}
+                                            tone={item.status === 'diunggah' ? 'success' : 'warning'}
+                                        />
+                                    </div>
+                                ))}
                             </div>
-                            <Button
-                                className="mt-4"
-                                disabled={
-                                    covernote.processing ||
-                                    !covernote.data.new_end
-                                }
-                            >
-                                <Save className="size-4" />
-                                Simpan perpanjangan
-                            </Button>
-                        </form>
-                    </details>
+                        )}
+                    </section>
                 )}
+
+                <Dialog open={documentRequestOpen} onOpenChange={setDocumentRequestOpen}>
+                    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>Minta dokumen tambahan</DialogTitle>
+                            <DialogDescription>
+                                Ajukan dokumen yang perlu dilengkapi Admin Legal.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={submitDocumentRequest} className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label>Agunan (opsional)</Label>
+                                <SimSelect
+                                    value={documentRequest.data.order_collateral_id}
+                                    onChange={(value) => documentRequest.setData('order_collateral_id', value)}
+                                    options={order.collaterals.map((item: any) => ({
+                                        value: String(item.id),
+                                        label: `${item.nama_agunan || 'Jenis agunan'} - ${item.agunan_id || `AGN-${item.id}`} - ${item.deskripsi_agunan || 'Tanpa deskripsi'}`,
+                                    }))}
+                                    placeholder="Pilih agunan"
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="requested-document-name">Nama dokumen</Label>
+                                <Input
+                                    id="requested-document-name"
+                                    value={documentRequest.data.name}
+                                    onChange={(event) => documentRequest.setData('name', event.target.value)}
+                                    placeholder="Contoh: Surat kuasa"
+                                />
+                                <InputError message={documentRequest.errors.name} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="requested-document-reason">Alasan/keterangan</Label>
+                                <Input
+                                    id="requested-document-reason"
+                                    value={documentRequest.data.reason}
+                                    onChange={(event) => documentRequest.setData('reason', event.target.value)}
+                                    placeholder="Jelaskan dokumen yang perlu dilengkapi"
+                                />
+                                <InputError message={documentRequest.errors.reason} />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <Button type="button" variant="outline" onClick={() => setDocumentRequestOpen(false)}>Batal</Button>
+                                <Button disabled={documentRequest.processing}>
+                                    <Send className="size-4" />
+                                    Kirim permintaan
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog open={covernoteOpen} onOpenChange={setCovernoteOpen}>
+                    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>Perpanjang covernote</DialogTitle>
+                            <DialogDescription>
+                                Perpanjangan berlaku untuk seluruh order. Masa berlaku saat ini sampai {dateOnly(order.covernote_end) || dateOnly(order.collaterals?.[0]?.covernote_end) || '-'}.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={submitCovernote} className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="covernote-new-end">Tanggal jatuh tempo baru</Label>
+                                <Input
+                                    id="covernote-new-end"
+                                    type="date"
+                                    value={covernote.data.new_end}
+                                    onChange={(event) => covernote.setData('new_end', event.target.value)}
+                                />
+                                <InputError message={covernote.errors.new_end} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="covernote-extension-note">Catatan</Label>
+                                <textarea
+                                    id="covernote-extension-note"
+                                    className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
+                                    value={covernote.data.catatan}
+                                    onChange={(event) => covernote.setData('catatan', event.target.value)}
+                                    placeholder="Catatan perpanjangan"
+                                />
+                                <InputError message={covernote.errors.catatan} />
+                            </div>
+                            <div className="grid gap-2">
+                                <SimFileUpload
+                                    value={covernote.data.file}
+                                    onChange={(file) => covernote.setData('file', file)}
+                                    label="Pilih surat perpanjangan"
+                                />
+                                <InputError message={covernote.errors.file} />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <Button type="button" variant="outline" onClick={() => setCovernoteOpen(false)}>Batal</Button>
+                                <Button disabled={covernote.processing || !covernote.data.new_end}>
+                                    <Save className="size-4" />
+                                    Simpan perpanjangan
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
                 {canViewDocuments && canAddProgress && (
                     <form onSubmit={submitProgress} className="sim-panel p-4">
