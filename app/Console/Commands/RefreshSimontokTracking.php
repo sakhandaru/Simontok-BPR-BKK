@@ -7,6 +7,7 @@ use App\Enums\TrackCCovernoteStatus;
 use App\Models\Order;
 use App\Models\OrderCollateral;
 use App\Support\InAppNotification;
+use App\Support\OrderRisk;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -50,14 +51,13 @@ class RefreshSimontokTracking extends Command
                 });
 
             Order::query()
-                ->whereNotIn('status', $closedStatuses)
+                ->with(['collaterals.jobs.progress', 'stepFees'])
                 ->chunkById(100, function ($orders) use (&$riskOrders) {
                     foreach ($orders as $order) {
-                        $risk = $order->collaterals()->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)->exists()
-                            || $order->collaterals()->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->exists();
+                        $before = (bool) $order->risk_flag;
+                        OrderRisk::refresh($order);
 
-                        if ($order->risk_flag !== $risk) {
-                            $order->update(['risk_flag' => $risk]);
+                        if ($before !== (bool) $order->risk_flag) {
                             $riskOrders++;
                         }
                     }

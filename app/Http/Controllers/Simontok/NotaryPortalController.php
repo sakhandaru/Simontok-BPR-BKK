@@ -18,6 +18,7 @@ use App\Support\Audit;
 use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
 use App\Support\OrderFinalDocumentState;
+use App\Support\OrderRisk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -830,6 +831,8 @@ class NotaryPortalController extends Controller
                 'progress' => $data,
             ]);
         });
+
+        OrderRisk::refresh($order->fresh());
 
         return back()->with('success', 'Progres ditambahkan.');
     }

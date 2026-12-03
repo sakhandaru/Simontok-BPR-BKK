@@ -11,6 +11,7 @@ use App\Models\OrderCollateral;
 use App\Support\Audit;
 use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
+use App\Support\OrderRisk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,7 +118,7 @@ class CovernoteController extends Controller
                     'covernote_end' => $extension->new_end?->toDateString(),
                 ], 'Perpanjangan covernote disetujui.');
             }
-            $order->update(['risk_flag' => $order->collaterals()->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)->exists()]);
+            OrderRisk::refresh($order->fresh());
             Audit::record($request, 'covernotes', $order, 'approve_extension', 'Perpanjangan covernote disetujui Admin Legal.', ['extension_id' => $extension->id]);
             InAppNotification::forNotary($order, 'Perpanjangan covernote disetujui', "Perpanjangan covernote order {$order->order_no} disetujui Admin Legal.");
         });
@@ -158,7 +159,7 @@ class CovernoteController extends Controller
                 $collateral->update(['covernote_status' => $status]);
             }
 
-            $order->update(['risk_flag' => $order->collaterals()->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)->exists()]);
+            OrderRisk::refresh($order->fresh());
 
             Audit::record($request, 'covernotes', $order, 'refresh_risk', 'Status covernote diperbarui.');
         });
