@@ -9,10 +9,22 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasColumn('covernote_extensions', 'order_id')) {
+            Schema::table('covernote_extensions', function (Blueprint $table): void {
+                $table->foreignId('order_id')->nullable()->after('id')->constrained()->cascadeOnDelete();
+            });
+        }
+        if (! Schema::hasColumn('covernote_extensions', 'issued_on')) {
+            Schema::table('covernote_extensions', function (Blueprint $table): void {
+                $table->date('issued_on')->nullable()->after('new_end');
+            });
+        }
+        if (! Schema::hasColumn('covernote_extensions', 'source')) {
+            Schema::table('covernote_extensions', function (Blueprint $table): void {
+                $table->string('source', 20)->default('upload')->after('file_path');
+            });
+        }
         Schema::table('covernote_extensions', function (Blueprint $table): void {
-            $table->foreignId('order_id')->nullable()->after('id')->constrained()->cascadeOnDelete();
-            $table->date('issued_on')->nullable()->after('new_end');
-            $table->string('source', 20)->default('upload')->after('file_path');
             $table->foreignId('order_collateral_id')->nullable()->change();
         });
 
@@ -26,19 +38,6 @@ return new class extends Migration
                 'order_id' => $collateral->order_id,
                 'issued_on' => $extension->created_at ? substr($extension->created_at, 0, 10) : null,
             ]);
-
-            if ($extension->file_path) {
-                DB::table('document_archives')
-                    ->where('documentable_type', 'App\\Models\\OrderCollateral')
-                    ->where('documentable_id', $collateral->id)
-                    ->where('category', 'covernote')
-                    ->where('file_path', $extension->file_path)
-                    ->update([
-                        'documentable_type' => 'App\\Models\\Order',
-                        'documentable_id' => $collateral->order_id,
-                        'document_key' => 'covernote',
-                    ]);
-            }
         });
 
         DB::table('document_archives')
@@ -51,6 +50,13 @@ return new class extends Migration
                 if (! $collateral) {
                     return;
                 }
+
+                // Give the row a globally unused version before changing its
+                // unique-key columns to the order scope.
+                $temporaryVersion = ((int) DB::table('document_archives')->max('version')) + (int) $archive->id + 1;
+                DB::table('document_archives')->where('id', $archive->id)->update([
+                    'version' => $temporaryVersion,
+                ]);
 
                 DB::table('document_archives')->where('id', $archive->id)->update([
                     'documentable_type' => 'App\\Models\\Order',
@@ -67,6 +73,13 @@ return new class extends Migration
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get();
+
+            foreach ($archives as $archive) {
+                $temporaryVersion = ((int) DB::table('document_archives')->max('version')) + (int) $archive->id + 1;
+                DB::table('document_archives')->where('id', $archive->id)->update([
+                    'version' => $temporaryVersion,
+                ]);
+            }
 
             foreach ($archives as $index => $archive) {
                 DB::table('document_archives')->where('id', $archive->id)->update([
