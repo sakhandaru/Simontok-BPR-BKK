@@ -1025,7 +1025,7 @@ export default function NotaryOrdersShow({
                 {canViewDocuments && canAddProgress && (
                     <form onSubmit={submitProgress} className="sim-panel p-4">
                         <h2 className="font-medium">Tambah progres</h2>
-                        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        <div className="mt-4 grid gap-4 md:grid-cols-2">
                             <div className="grid gap-2">
                                 <Label>Agunan</Label>
                                 <SimSelect
@@ -1063,7 +1063,7 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.order_collateral_job_id} />
                             </div>
-                            <fieldset className="grid gap-2 md:col-span-2 lg:col-span-3">
+                            <fieldset className="grid gap-2 md:col-span-2">
                                 <legend className="mb-1 text-sm font-medium">Langkah</legend>
                                 <p className="text-sm text-muted-foreground">Pilih langkah berikutnya sesuai urutan. Langkah yang sudah tercatat dapat dipilih untuk diperbarui.</p>
                                 {selectedProgressSteps.length > 0 ? (
@@ -1118,7 +1118,7 @@ export default function NotaryOrdersShow({
                                 )}
                                 <InputError message={progress.errors.status} />
                             </fieldset>
-                            <div className="grid gap-2 md:col-span-2 lg:col-span-3">
+                            <div className="grid gap-2 md:col-span-2">
                                 <Label>Catatan progres</Label>
                                 <textarea
                                     className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
@@ -1132,7 +1132,7 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.catatan} />
                             </div>
-                            <div className="grid gap-2 md:col-span-2 lg:col-span-3">
+                            <div className="grid gap-2 md:col-span-2">
                                 <Label>Bukti pendukung (opsional)</Label>
                                 <SimFileUpload
                                     value={progress.data.evidence}
@@ -1144,7 +1144,7 @@ export default function NotaryOrdersShow({
                                 />
                             </div>
                             {isFinalProgressStep && (
-                                <div className="grid gap-2 md:col-span-2 lg:col-span-3">
+                                <div className="grid gap-2 md:col-span-2">
                                     <Label htmlFor="final-documents">
                                         Dokumen final wajib
                                     </Label>
