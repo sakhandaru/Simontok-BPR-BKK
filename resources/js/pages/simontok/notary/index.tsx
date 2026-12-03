@@ -19,9 +19,10 @@ type NotaryOrder = {
 type CovernoteAlert = { id: number; order_id: number; order_no: string | null; nama_agunan: string | null; covernote_end: string | null; days_left: number };
 type StatusSummary = { key: string; label: string; value: number };
 
-export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, filters, statusOptions, statusSummary, covernoteAlerts }: { orders: Paginated<NotaryOrder>; isNotaryUser: boolean; isMonitor: boolean; filters: { search: string; status: string }; statusOptions: { value: string; label: string }[]; statusSummary: StatusSummary[]; covernoteAlerts: CovernoteAlert[] }) {
+export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, filters, statusOptions, statusSummary, covernoteAlerts }: { orders: Paginated<NotaryOrder>; isNotaryUser: boolean; isMonitor: boolean; filters: { search: string; status: string; summary: string }; statusOptions: { value: string; label: string }[]; statusSummary: StatusSummary[]; covernoteAlerts: CovernoteAlert[] }) {
     const [search, setSearch] = useState(filters.search);
     const [status, setStatus] = useState(filters.status);
+    const summaryFilter = filters.summary;
 
     return (
         <>
@@ -58,15 +59,28 @@ export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, fil
 
                 <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card md:grid-cols-4">
                     {statusSummary.map((item) => (
-                        <div key={item.key} className="min-w-0 px-4 py-3 md:px-5">
+                        <button
+                            key={item.key}
+                            type="button"
+                            aria-pressed={summaryFilter === item.key || (item.key === 'total' && !summaryFilter && !status)}
+                            onClick={() => {
+                                setStatus('');
+                                router.get('/notary/orders', {
+                                    search,
+                                    status: '',
+                                    summary: item.key === 'total' || summaryFilter === item.key ? '' : item.key,
+                                }, { preserveState: true, replace: true });
+                            }}
+                            className={`min-w-0 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-5 ${summaryFilter === item.key || (item.key === 'total' && !summaryFilter && !status) ? 'bg-muted/40' : ''}`}
+                        >
                             <div className="text-xs text-muted-foreground">{item.label}</div>
                             <div className="mt-1 text-xl font-semibold tracking-tight">{item.value.toLocaleString('id-ID')}</div>
-                        </div>
+                        </button>
                     ))}
                 </div>
 
-                <SimTableToolbar search={search} searchPlaceholder="No. order, nasabah, atau rekening" onSearchChange={setSearch} onSubmit={() => router.get('/notary/orders', { search, status }, { preserveState: true, replace: true })} onReset={() => { setSearch(''); setStatus(''); router.get('/notary/orders'); }}>
-                    <SimSelect value={status} onChange={setStatus} options={statusOptions} placeholder="Semua status" />
+                <SimTableToolbar search={search} searchPlaceholder="No. order, nasabah, atau rekening" onSearchChange={setSearch} onSubmit={() => router.get('/notary/orders', { search, status, summary: summaryFilter }, { preserveState: true, replace: true })} onReset={() => { setSearch(''); setStatus(''); router.get('/notary/orders'); }}>
+                    <SimSelect value={status} onChange={(value) => { setStatus(value); router.get('/notary/orders', { search, status: value, summary: '' }, { preserveState: true, replace: true }); }} options={statusOptions} placeholder="Semua status" />
                 </SimTableToolbar>
 
                 <div className="rounded-lg border">

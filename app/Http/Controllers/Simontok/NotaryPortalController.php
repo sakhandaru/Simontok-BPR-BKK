@@ -39,6 +39,7 @@ class NotaryPortalController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:50'],
+            'summary' => ['nullable', 'in:total,risk,completed,cancelled'],
         ]);
         $status = TrackAStatus::tryFrom($filters['status'] ?? '');
         $visibleSentOrders = Order::query()
@@ -90,6 +91,9 @@ class NotaryPortalController extends Controller
                 ->whereNotNull('sent_to_notary_at')
                 ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where(fn ($query) => $query->where('order_no', 'like', "%{$search}%")->orWhere('customer_name', 'like', "%{$search}%")->orWhere('no_rekening', 'like', "%{$search}%")))
                 ->when($status, fn ($query) => $query->where('status', $status->value))
+                ->when(($filters['summary'] ?? null) === 'risk', fn ($query) => $query->where('risk_flag', true))
+                ->when(($filters['summary'] ?? null) === 'completed', fn ($query) => $query->where('status', TrackAStatus::Selesai->value))
+                ->when(($filters['summary'] ?? null) === 'cancelled', fn ($query) => $query->where('status', TrackAStatus::Dibatalkan->value))
                 ->latest('sent_to_notary_at')
                 ->paginate(15)
                 ->through(fn (Order $order) => [
@@ -104,6 +108,7 @@ class NotaryPortalController extends Controller
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'status' => $status?->value ?? '',
+                'summary' => $filters['summary'] ?? '',
             ],
             'statusSummary' => [
                 ['key' => 'total', 'label' => 'Total order', 'value' => $statusCounts->sum()],
