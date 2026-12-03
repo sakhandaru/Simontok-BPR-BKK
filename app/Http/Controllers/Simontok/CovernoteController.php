@@ -12,13 +12,13 @@ use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
 use App\Support\OrderRisk;
 use App\Services\CovernotePdfService;
-use Illuminate\Http\BinaryFileResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CovernoteController extends Controller
 {
