@@ -27,7 +27,7 @@ final class OrderRisk
                 foreach ($batch as $order) {
                     self::refresh($order);
                 }
-            }, 'orders.id');
+            }, 'orders.id', 'id');
     }
 
     public static function constrainOverdueJobs(Builder $jobs): Builder
