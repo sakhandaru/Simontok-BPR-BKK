@@ -484,7 +484,7 @@ class NotaryPortalController extends Controller
             'requests' => ['required', 'array', 'min:1'],
             'requests.*.order_collateral_id' => ['nullable', 'integer', 'exists:order_collaterals,id'],
             'requests.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
-            'requests.*.reason' => ['required', 'string', 'max:2000'],
+            'requests.*.reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         foreach ($data['requests'] as $documentRequest) {

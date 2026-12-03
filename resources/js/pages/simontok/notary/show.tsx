@@ -794,8 +794,8 @@ export default function NotaryOrdersShow({
                                             <InputError message={(acceptRequest.errors as any)[`requests.${index}.name`]} />
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label>Alasan/keterangan</Label>
-                                            <Input value={item.reason} onChange={(event) => acceptRequest.setData('requests', acceptRequest.data.requests.map((requestItem, itemIndex) => itemIndex === index ? { ...requestItem, reason: event.target.value } : requestItem))} placeholder="Jelaskan dokumen yang perlu dilengkapi" />
+                                            <Label>Alasan/keterangan (opsional)</Label>
+                                            <Input value={item.reason} onChange={(event) => acceptRequest.setData('requests', acceptRequest.data.requests.map((requestItem, itemIndex) => itemIndex === index ? { ...requestItem, reason: event.target.value } : requestItem))} placeholder="Tambahkan keterangan jika diperlukan" />
                                             <InputError message={(acceptRequest.errors as any)[`requests.${index}.reason`]} />
                                         </div>
                                     </div>
