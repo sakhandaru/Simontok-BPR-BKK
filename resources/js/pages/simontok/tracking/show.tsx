@@ -112,7 +112,7 @@ export default function TrackingShow({ order }: { order: TrackingDetail }) {
                                             <SimStatusBadge label={`Dokumen: ${statusLabel(item.doc_status)}`} tone={toneForStatus(item.doc_status)} />
                                             <SimStatusBadge label={item.covernote_no || item.covernote_end ? `Covernote: ${statusLabel(item.covernote_status)}` : 'Covernote belum tersedia'} tone={item.covernote_no || item.covernote_end ? toneForStatus(item.covernote_status) : 'neutral'} />
                                         </div>
-                                        <div className="mt-2 text-muted-foreground">{item.covernote_no || item.covernote_end ? `Jatuh tempo: ${item.covernote_end ?? 'Belum tersedia'}` : 'Nomor dan jatuh tempo menunggu covernote notaris.'}</div>
+                                        <div className="mt-2 text-muted-foreground">{item.covernote_no || item.covernote_end ? `Jatuh tempo: ${item.covernote_end ?? 'Belum tersedia'}` : 'Tanggal berlaku menunggu covernote notaris.'}</div>
                                     </div>
                                 ))}
                             </div>

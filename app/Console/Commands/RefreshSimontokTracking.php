@@ -51,7 +51,7 @@ class RefreshSimontokTracking extends Command
                 });
 
             Order::query()
-                ->with(['collaterals.jobs.progress', 'stepFees'])
+                ->with(['collaterals.jobs.progress', 'stepFees', 'covernoteExtensions'])
                 ->chunkById(100, function ($orders) use (&$riskOrders) {
                     foreach ($orders as $order) {
                         $before = (bool) $order->risk_flag;
@@ -91,7 +91,7 @@ class RefreshSimontokTracking extends Command
         }
 
         $dueSoonCovernotes = Order::query()
-            ->with(['collaterals.covernoteExtensions'])
+            ->with(['covernoteExtensions'])
             ->where(fn ($query) => $query
                 ->whereDate('covernote_end', today()->addDays(7))
                 ->orWhereHas('collaterals', fn ($query) => $query->whereDate('covernote_end', today()->addDays(7))))
@@ -100,7 +100,7 @@ class RefreshSimontokTracking extends Command
             ->get();
 
         foreach ($dueSoonCovernotes as $order) {
-            $hasPendingExtension = $order->collaterals->contains(fn ($collateral) => $collateral->covernoteExtensions->contains(fn ($extension) => $extension->status === 'menunggu_approval'));
+                $hasPendingExtension = $order->covernoteExtensions->contains(fn ($extension) => $extension->status === 'menunggu_approval');
             $covernoteEnd = $order->covernote_end ?: $order->collaterals->first(fn ($collateral) => $collateral->covernote_end)?->covernote_end;
             if ($hasPendingExtension || ! $covernoteEnd) {
                 continue;

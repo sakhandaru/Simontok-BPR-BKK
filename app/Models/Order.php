@@ -94,13 +94,18 @@ class Order extends Model
         return $this->hasMany(OrderCollateral::class);
     }
 
+    public function covernoteExtensions(): HasMany
+    {
+        return $this->hasMany(CovernoteExtension::class);
+    }
+
     public function hasPendingCovernoteApproval(): bool
     {
         return in_array($this->status, [
             TrackAStatus::MenungguApprovalCovernote,
             TrackAStatus::MenungguApprovalCovernoteKepalaCabang,
-        ], true) || $this->collaterals()
-            ->whereHas('covernoteExtensions', fn ($query) => $query->where('status', 'menunggu_approval'))
+        ], true) || $this->covernoteExtensions()
+            ->where('status', 'menunggu_approval')
             ->exists();
     }
 

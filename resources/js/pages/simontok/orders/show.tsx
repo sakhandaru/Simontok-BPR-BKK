@@ -354,24 +354,20 @@ export default function OrdersShow({
             onSuccess: () => covernoteRevision.reset(),
         });
     };
-    const approveCovernoteExtension = (
-        collateralId: number,
-        extensionId: number,
-    ) =>
+    const approveCovernoteExtension = (extensionId: number) =>
         router.post(
-            `/orders/${order.id}/collaterals/${collateralId}/covernote-extensions/${extensionId}/approve`,
+            `/orders/${order.id}/covernote-extensions/${extensionId}/approve`,
             {},
             { preserveScroll: true },
         );
     const rejectCovernoteExtension = (
         event: FormEvent<HTMLFormElement>,
-        collateralId: number,
         extensionId: number,
     ) => {
         event.preventDefault();
         const reason = new FormData(event.currentTarget).get('reason');
         router.post(
-            `/orders/${order.id}/collaterals/${collateralId}/covernote-extensions/${extensionId}/reject`,
+            `/orders/${order.id}/covernote-extensions/${extensionId}/reject`,
             { reason },
             { preserveScroll: true },
         );
@@ -472,12 +468,6 @@ export default function OrdersShow({
         handed_over_at: '',
         receipt: null as File | null,
         catatan: '',
-    });
-    const covernote = useForm({
-        order_collateral_id: String(order.collaterals[0]?.id ?? ''),
-        new_end: '',
-        catatan: '',
-        file: null as File | null,
     });
     const verification = useForm({
         decision: 'verify',
@@ -603,13 +593,6 @@ export default function OrdersShow({
         });
     };
 
-    const submitCovernote = (event: FormEvent) => {
-        event.preventDefault();
-        covernote.post(
-            `/orders/${order.id}/collaterals/${covernote.data.order_collateral_id}/covernote-extensions`,
-            { forceFormData: true, preserveScroll: true },
-        );
-    };
     const submitVerification = (event: FormEvent) => {
         event.preventDefault();
         if (!order.payment_request?.id) return;
@@ -882,13 +865,13 @@ export default function OrdersShow({
                         </details>
                         <div className="grid gap-3 border-t p-4 text-sm md:grid-cols-[1fr_auto] md:items-center">
                             <div>
-                                <div className="font-medium">Covernote order · {order.covernote_no ?? '-'}</div>
+                                <div className="font-medium">Covernote order</div>
                                 <div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start) || '-'} sampai {dateOnly(order.covernote_end) || '-'}</div>
-                                <div className="mt-1 text-xs text-muted-foreground">{order.covernote_file_path ? 'Satu file covernote untuk seluruh order' : 'File covernote belum tersedia'}</div>
+                                <div className="mt-1 text-xs text-muted-foreground">{order.covernote_file_path ? 'PDF covernote tersimpan di arsip order' : 'Covernote belum dibuat'}</div>
                             </div>
-                            {order.covernote_file_path && order.collaterals?.[0] && (
+                            {order.covernote_file_path && (
                                 <Button type="button" variant="outline" asChild>
-                                    <a href={`/orders/${order.id}/collaterals/${order.collaterals[0].id}/covernote/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" /> Buka preview</a>
+                                    <a href={`/orders/${order.id}/covernote/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" /> Buka preview</a>
                                 </Button>
                             )}
                         </div>
@@ -1523,8 +1506,8 @@ export default function OrdersShow({
                                     <div className="grid gap-2 border-t pt-4 text-sm">
                                         <div className="font-medium">Covernote</div>
                                         {viewCollateralModal.item.covernote_no || viewCollateralModal.item.covernote_end ? (
-                                            <div className="text-muted-foreground">Nomor: {viewCollateralModal.item.covernote_no || 'Belum tersedia'} · Jatuh tempo: {dateOnly(viewCollateralModal.item.covernote_end) || 'Belum tersedia'}</div>
-                                        ) : <p className="text-muted-foreground">Nomor dan tanggal jatuh tempo akan muncul setelah notaris mengajukan covernote.</p>}
+                                            <div className="text-muted-foreground">Jatuh tempo: {dateOnly(viewCollateralModal.item.covernote_end) || 'Belum tersedia'}</div>
+                                        ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah notaris membuat covernote.</p>}
                                     </div>
                                 )}
                             </div>
@@ -1548,82 +1531,29 @@ export default function OrdersShow({
                             </div>
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
-                        <div className="divide-y">
-                            {order.collaterals
-                                .filter((item: any) => item.covernote_file_path)
-                                .map((item: any) => (
-                                    <div
-                                        key={item.id}
-                                        className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="font-medium">
-                                                {item.nama_agunan || item.job_type?.name || 'Jenis agunan'}
-                                            </div>
-                                            <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-                                                <Info
-                                                    label="Nomor covernote"
-                                                    value={item.covernote_no}
-                                                />
-                                                <Info
-                                                    label="Mulai berlaku"
-                                                    value={
-                                                        dateOnly(
-                                                            item.covernote_start,
-                                                        ) || '-'
-                                                    }
-                                                />
-                                                <Info
-                                                    label="Berakhir"
-                                                    value={
-                                                        dateOnly(
-                                                            item.covernote_end,
-                                                        ) || '-'
-                                                    }
-                                                />
-                                            </div>
-                                            <div className="mt-4 flex flex-wrap items-center gap-2">
-                                                <Button
-                                                    variant="outline"
-                                                    asChild
-                                                >
-                                                    <a
-                                                        href={`/orders/${order.id}/collaterals/${item.id}/covernote/preview`}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                    >
-                                                        Buka preview
-                                                    </a>
-                                                </Button>
-                                                <SimStatusBadge
-                                                    label={statusLabel(
-                                                        order.status,
-                                                    )}
-                                                    tone={toneForStatus(
-                                                        statusLabel(
-                                                            order.status,
-                                                        ),
-                                                    )}
-                                                />
-                                            </div>
-                                        </div>
-                                        <iframe
-                                            title={`Preview covernote ${item.covernote_no ?? item.id}`}
-                                            src={`/orders/${order.id}/collaterals/${item.id}/covernote/preview`}
-                                            className="h-56 w-full rounded-md border bg-muted"
-                                        />
+                        {order.covernote_file_path && (
+                            <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+                                <div className="min-w-0">
+                                    <div className="font-medium">Masa berlaku covernote order</div>
+                                    <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                        <Info label="Mulai berlaku" value={dateOnly(order.covernote_start) || '-'} />
+                                        <Info label="Berakhir" value={dateOnly(order.covernote_end) || '-'} />
                                     </div>
-                                ))}
-                        </div>
+                                    <Button variant="outline" className="mt-4" asChild>
+                                        <a href={`/orders/${order.id}/covernote/preview`} target="_blank" rel="noreferrer">Buka preview</a>
+                                    </Button>
+                                </div>
+                                <iframe
+                                    title={`Preview covernote ${order.order_no}`}
+                                    src={`/orders/${order.id}/covernote/preview`}
+                                    className="h-56 w-full rounded-md border bg-muted"
+                                />
+                            </div>
+                        )}
                     </details>
                 )}
 
-                {order.collaterals.some((item: any) =>
-                    item.covernote_extensions?.some(
-                        (extension: any) =>
-                            extension.status === 'menunggu_approval',
-                    ),
-                ) && (
+                {order.covernote_extensions?.some((extension: any) => extension.status === 'menunggu_approval') && (
                     <details open className="sim-panel group border-warning/40">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
@@ -1638,35 +1568,23 @@ export default function OrdersShow({
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="divide-y">
-                            {order.collaterals.flatMap((item: any) =>
-                                (item.covernote_extensions ?? [])
-                                    .filter(
-                                        (extension: any) =>
-                                            extension.status ===
-                                            'menunggu_approval',
-                                    )
-                                    .map((extension: any) => (
+                            {order.covernote_extensions
+                                .filter((extension: any) => extension.status === 'menunggu_approval')
+                                .map((extension: any) => (
                                         <div
                                             key={extension.id}
                                             className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-center"
                                         >
                                             <div className="text-sm">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <div className="font-medium">
-                                                        {item.nama_agunan || item.job_type?.name || 'Jenis agunan'}
-                                                    </div>
+                                                    <div className="font-medium">Perpanjangan covernote order</div>
                                                     <SimStatusBadge
                                                         label="Menunggu approval"
                                                         tone="warning"
                                                     />
                                                 </div>
                                                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                                                    <Info
-                                                        label="Jatuh tempo sebelumnya"
-                                                        value={dateOnly(
-                                                            item.covernote_end,
-                                                        )}
-                                                    />
+                                                    <Info label="Jatuh tempo sebelumnya" value={dateOnly(extension.old_end)} />
                                                     <Info
                                                         label="Jatuh tempo yang diajukan"
                                                         value={dateOnly(
@@ -1675,11 +1593,7 @@ export default function OrdersShow({
                                                     />
                                                 </div>
                                                 <div className="mt-3 text-muted-foreground">
-                                                    Diajukan:{' '}
-                                                    {dateOnly(
-                                                        extension.created_at,
-                                                    )}{' '}
-                                                    oleh Notaris
+                                                    Diterbitkan {dateOnly(extension.issued_on)} · Diajukan {dateOnly(extension.created_at)} oleh {extension.extender?.name ?? 'Notaris'}
                                                 </div>
                                                 <div className="mt-2">
                                                     <span className="font-medium">
@@ -1693,7 +1607,7 @@ export default function OrdersShow({
                                                 {extension.file_path && (
                                                     <iframe
                                                         title={`Preview perpanjangan ${extension.id}`}
-                                                        src={`/orders/${order.id}/collaterals/${item.id}/covernote-extensions/${extension.id}/preview`}
+                                                        src={`/orders/${order.id}/covernote-extensions/${extension.id}/preview`}
                                                         className="h-48 w-full rounded-md border bg-muted"
                                                     />
                                                 )}
@@ -1703,7 +1617,6 @@ export default function OrdersShow({
                                                             type="button"
                                                             onClick={() =>
                                                                 approveCovernoteExtension(
-                                                                    item.id,
                                                                     extension.id,
                                                                 )
                                                             }
@@ -1715,7 +1628,6 @@ export default function OrdersShow({
                                                             onSubmit={(event) =>
                                                                 rejectCovernoteExtension(
                                                                     event,
-                                                                    item.id,
                                                                     extension.id,
                                                                 )
                                                             }
@@ -1744,8 +1656,7 @@ export default function OrdersShow({
                                                 )}
                                             </div>
                                         </div>
-                                    )),
-                            )}
+                                    ))}
                         </div>
                     </details>
                 )}
@@ -3128,10 +3039,9 @@ function DraftOrderForm({
                                     <div className="font-medium">Covernote</div>
                                     {activeSourceCollateral?.covernote_no || activeSourceCollateral?.covernote_end ? (
                                         <>
-                                            <div className="text-muted-foreground">Nomor: {activeSourceCollateral.covernote_no || 'Belum tersedia'}</div>
                                             <div className="text-muted-foreground">Jatuh tempo: {dateOnly(activeSourceCollateral.covernote_end) || 'Belum tersedia'}</div>
                                         </>
-                                    ) : <p className="text-muted-foreground">Nomor dan tanggal jatuh tempo akan muncul setelah notaris mengajukan covernote.</p>}
+                                    ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah notaris membuat covernote.</p>}
                                 </div>
                                 <div className="grid gap-2 border-t pt-4">
                                     <div className="font-medium">Dokumen yang diunggah</div>

@@ -1,10 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, FileText, FileUp, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { RupiahInput } from '@/components/rupiah-input';
 import { SimActionAlert } from '@/components/sim-action-alert';
-import { SimFileUpload } from '@/components/sim-file-upload';
 import { SimSelect } from '@/components/sim-select';
 import { SimStatusBadge, toneForStatus } from '@/components/sim-status-badge';
 import { Button } from '@/components/ui/button';
@@ -58,15 +57,10 @@ export default function NotaryOrderTransition({
         [order.collaterals, stepFees],
     );
     const fees = useForm({ fees: initialFees });
-    const covernoteSubmission = useForm({
-        covernote_no: order.covernote_no ?? '',
-        covernote_start: dateInput(order.covernote_start),
-        covernote_end: dateInput(order.covernote_end),
-        file: null as File | null,
-    });
+    const covernoteSubmission = useForm({ covernote_end: dateInput(order.covernote_end) });
     const status = statusValue(order.status);
     const isWaitingApproval = ['menunggu_approval_covernote', 'menunggu_approval_covernote_kepala_cabang'].includes(status);
-    const covernoteReady = Boolean(order.covernote_no && order.covernote_start && order.covernote_end && order.covernote_file_path);
+    const covernoteReady = Boolean(order.covernote_start && order.covernote_end && order.covernote_file_path);
     const feesComplete = fees.data.fees.length > 0
         && fees.data.fees.every((fee: any) => fee.step_name.trim() !== '' && fee.amount !== '' && fee.amount !== null && fee.amount !== undefined)
         && order.collaterals.every((collateral: any) => fees.data.fees.some((fee: any) => Number(fee.order_collateral_id) === collateral.id));
@@ -114,7 +108,6 @@ export default function NotaryOrderTransition({
     const submitCovernoteDraft = (event: FormEvent) => {
         event.preventDefault();
         covernoteSubmission.post(`/notary/orders/${order.id}/covernote`, {
-            forceFormData: true,
             preserveScroll: true,
         });
     };
@@ -256,19 +249,18 @@ export default function NotaryOrderTransition({
                         <p className="mt-1 text-sm text-muted-foreground">Satu covernote berlaku untuk seluruh order dan akan diajukan bersama biaya langkah.</p>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 text-sm">
-                        <div><div className="font-medium">{order.covernote_no || 'Covernote belum disimpan'}</div><div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start)} sampai {dateOnly(order.covernote_end)}</div></div>
-                        <SimStatusBadge label={covernoteReady ? 'Draft tersedia' : 'Belum diunggah'} tone={covernoteReady ? 'success' : 'neutral'} />
+                        <div><div className="font-medium">{covernoteReady ? 'Draf covernote tersedia' : 'Covernote belum dibuat'}</div><div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start)} sampai {dateOnly(order.covernote_end)}</div></div>
+                        <SimStatusBadge label={covernoteReady ? 'Draf tersedia' : 'Belum dibuat'} tone={covernoteReady ? 'success' : 'neutral'} />
                     </div>
                     {canEditTransition && (
                         <form onSubmit={submitCovernoteDraft} className="grid gap-4 p-4 md:grid-cols-2">
-                            <div className="grid gap-2"><Label>Nomor covernote</Label><Input value={covernoteSubmission.data.covernote_no} onChange={(event) => covernoteSubmission.setData('covernote_no', event.target.value)} placeholder="Nomor covernote" /></div>
-                            <div className="grid gap-2"><Label>Tanggal mulai covernote</Label><Input type="date" value={covernoteSubmission.data.covernote_start} onChange={(event) => covernoteSubmission.setData('covernote_start', event.target.value)} /></div>
-                            <div className="grid gap-2"><Label>Tanggal berakhir covernote</Label><Input type="date" value={covernoteSubmission.data.covernote_end} onChange={(event) => covernoteSubmission.setData('covernote_end', event.target.value)} /></div>
-                            <div className="md:col-span-2"><SimFileUpload value={covernoteSubmission.data.file} onChange={(file) => covernoteSubmission.setData('file', file)} label="Pilih covernote" /></div>
-                            <InputError message={(covernoteSubmission.errors as any).file || (covernoteSubmission.errors as any).covernote_no} />
-                            <Button type="submit" className="w-fit" disabled={covernoteSubmission.processing}><FileUp className="size-4" /> Simpan covernote</Button>
+                            <div className="grid gap-2"><Label>Tanggal mulai covernote</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{dateOnly(order.tgl_realisasi)}</div><p className="text-xs text-muted-foreground">Mengikuti tanggal realisasi dari Nora.</p></div>
+                            <div className="grid gap-2"><Label>Tanggal berakhir covernote</Label><Input type="date" min={dateInput(order.tgl_realisasi)} value={covernoteSubmission.data.covernote_end} onChange={(event) => covernoteSubmission.setData('covernote_end', event.target.value)} /><InputError message={covernoteSubmission.errors.covernote_end} /></div>
+                            <div className="md:col-span-2 text-sm text-muted-foreground">Sistem akan membuat PDF dari data order dan menyimpannya pada arsip covernote order.</div>
+                            <Button type="submit" className="w-fit" disabled={covernoteSubmission.processing || !order.tgl_realisasi || !covernoteSubmission.data.covernote_end}><FileText className="size-4" /> Buat draf covernote</Button>
                         </form>
                     )}
+                    {covernoteReady && <div className="p-4"><iframe title={`Preview covernote ${order.order_no}`} src={`/notary/orders/${order.id}/covernote/preview`} className="h-[600px] w-full rounded-md border bg-muted" /></div>}
                 </section>
 
             </div>

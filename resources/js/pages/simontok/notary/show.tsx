@@ -38,6 +38,13 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 
+const todayInput = () => {
+    const date = new Date();
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    return localDate.toISOString().slice(0, 10);
+};
+const dateInput = (value: string | null | undefined) => value ? String(value).slice(0, 10) : '';
+
 export default function NotaryOrdersShow({
     order,
     canReview,
@@ -77,8 +84,7 @@ export default function NotaryOrdersShow({
     const [documentRequestOpen, setDocumentRequestOpen] = useState(false);
     const [acceptRequestOpen, setAcceptRequestOpen] = useState(false);
     const [covernoteOpen, setCovernoteOpen] = useState(false);
-    const latestRejectedCovernoteExtension = order.collaterals
-        .flatMap((collateral: any) => collateral.covernote_extensions ?? [])
+    const latestRejectedCovernoteExtension = (order.covernote_extensions ?? [])
         .filter((extension: any) => extension.status === 'ditolak')
         .sort((left: any, right: any) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')))[0];
     const progressOptions = useMemo(() => Object.fromEntries(
@@ -115,7 +121,8 @@ export default function NotaryOrdersShow({
         catatan_notaris: '',
     });
     const covernote = useForm({
-        order_collateral_id: String(order.collaterals[0]?.id ?? ''),
+        source: 'generate',
+        issued_on: todayInput(),
         new_end: '',
         catatan: '',
         file: null as File | null,
@@ -242,17 +249,14 @@ export default function NotaryOrdersShow({
     };
     const submitCovernote = (event: FormEvent) => {
         event.preventDefault();
-        covernote.post(
-            `/notary/orders/${order.id}/collaterals/${covernote.data.order_collateral_id}/covernote-extensions`,
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onSuccess: () => {
-                    covernote.reset('new_end', 'catatan', 'file');
-                    setCovernoteOpen(false);
-                },
+        covernote.post(`/notary/orders/${order.id}/covernote-extensions`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                covernote.reset();
+                setCovernoteOpen(false);
             },
-        );
+        });
     };
     const submitDocumentRequest = (event: FormEvent) => {
         event.preventDefault();
@@ -865,6 +869,32 @@ export default function NotaryOrdersShow({
 
                 )}
 
+                {(order.covernote_extensions ?? []).length > 0 && (
+                    <section className="sim-panel">
+                        <div className="sim-panel-header">
+                            <div className="sim-panel-title">Riwayat perpanjangan covernote</div>
+                            <p className="sim-panel-subtitle">Setiap pengajuan tersimpan pada arsip order, termasuk yang ditolak.</p>
+                        </div>
+                        <div className="divide-y">
+                            {[...order.covernote_extensions]
+                                .sort((left: any, right: any) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')))
+                                .map((extension: any) => (
+                                    <div key={extension.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+                                        <div>
+                                            <div className="font-medium">Diajukan {dateOnly(extension.created_at)} · berlaku sampai {dateOnly(extension.new_end)}</div>
+                                            <div className="mt-1 text-muted-foreground">Tanggal penerbitan {dateOnly(extension.issued_on)} · {extension.source === 'generate' ? 'Dibuat oleh sistem' : 'PDF diunggah'}{extension.catatan ? ` · ${extension.catatan}` : ''}</div>
+                                            {extension.rejection_reason && <div className="mt-1 text-destructive">Alasan pengembalian: {extension.rejection_reason}</div>}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <SimStatusBadge label={extension.status === 'disetujui' ? 'Disetujui' : extension.status === 'ditolak' ? 'Ditolak' : 'Menunggu approval'} tone={extension.status === 'disetujui' ? 'success' : extension.status === 'ditolak' ? 'danger' : 'warning'} />
+                                            {extension.file_path && <Button type="button" variant="outline" size="sm" asChild><a href={`/notary/orders/${order.id}/covernote-extensions/${extension.id}/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" />Preview</a></Button>}
+                                        </div>
+                                    </div>
+                                ))}
+                        </div>
+                    </section>
+                )}
+
                 <Dialog open={documentRequestOpen} onOpenChange={setDocumentRequestOpen}>
                     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
                         <DialogHeader>
@@ -922,22 +952,39 @@ export default function NotaryOrdersShow({
                         <DialogHeader>
                             <DialogTitle>Perpanjang covernote</DialogTitle>
                             <DialogDescription>
-                                Perpanjangan berlaku untuk seluruh order. Masa berlaku saat ini sampai {dateOnly(order.covernote_end) || dateOnly(order.collaterals?.[0]?.covernote_end) || '-'}.
+                                Perpanjangan berlaku untuk seluruh order. Masa berlaku saat ini sampai {dateOnly(order.covernote_end) || '-'}.
                             </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={submitCovernote} className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label>Cara membuat covernote</Label>
+                                <div className="flex flex-wrap gap-2">
+                                    <Button type="button" variant={covernote.data.source === 'upload' ? 'default' : 'outline'} onClick={() => covernote.setData('source', 'upload')}>Upload covernote biasa</Button>
+                                    <Button type="button" variant={covernote.data.source === 'generate' ? 'default' : 'outline'} onClick={() => covernote.setData('source', 'generate')}>Generate covernote</Button>
+                                </div>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="covernote-issued-on">Tanggal penerbitan perpanjangan</Label>
+                                {covernote.data.source === 'generate' ? (
+                                    <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{dateOnly(covernote.data.issued_on)}</div>
+                                ) : (
+                                    <Input id="covernote-issued-on" type="date" value={covernote.data.issued_on} onChange={(event) => covernote.setData('issued_on', event.target.value)} />
+                                )}
+                                <InputError message={covernote.errors.issued_on} />
+                            </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="covernote-new-end">Tanggal jatuh tempo baru</Label>
                                 <Input
                                     id="covernote-new-end"
                                     type="date"
+                                    min={dateInput(order.covernote_end)}
                                     value={covernote.data.new_end}
                                     onChange={(event) => covernote.setData('new_end', event.target.value)}
                                 />
                                 <InputError message={covernote.errors.new_end} />
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="covernote-extension-note">Catatan</Label>
+                                    <Label htmlFor="covernote-extension-note">Catatan (opsional)</Label>
                                 <textarea
                                     id="covernote-extension-note"
                                     className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
@@ -947,19 +994,19 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={covernote.errors.catatan} />
                             </div>
-                            <div className="grid gap-2">
+                            {covernote.data.source === 'upload' && <div className="grid gap-2">
                                 <SimFileUpload
                                     value={covernote.data.file}
                                     onChange={(file) => covernote.setData('file', file)}
-                                    label="Pilih surat perpanjangan"
+                                    label="Pilih covernote PDF"
                                 />
                                 <InputError message={covernote.errors.file} />
-                            </div>
+                            </div>}
                             <div className="flex justify-end gap-2">
                                 <Button type="button" variant="outline" onClick={() => setCovernoteOpen(false)}>Batal</Button>
-                                <Button disabled={covernote.processing || !covernote.data.new_end}>
+                                <Button disabled={covernote.processing || !covernote.data.new_end || (covernote.data.source === 'upload' && !covernote.data.file)}>
                                     <Save className="size-4" />
-                                    Simpan perpanjangan
+                                    Ajukan perpanjangan
                                 </Button>
                             </div>
                         </form>
@@ -1746,14 +1793,9 @@ function orderStatusLabel(
         dibatalkan: 'Dibatalkan',
     };
 
-    const covernoteComplete =
-        order?.collaterals?.length > 0 &&
-        order.collaterals.every(
-            (collateral: any) =>
-                collateral.covernote_no &&
-                collateral.covernote_end &&
-                collateral.covernote_file_path,
-        );
+    const covernoteComplete = Boolean(
+        order?.covernote_start && order?.covernote_end && order?.covernote_file_path,
+    );
 
     if (key === 'menunggu_approval_covernote' && !covernoteComplete) {
         return 'Menunggu covernote notaris';

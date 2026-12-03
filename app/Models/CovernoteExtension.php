@@ -10,12 +10,14 @@ class CovernoteExtension extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'order_collateral_id',
+        'order_id', 'order_collateral_id',
         'old_end',
         'new_end',
+        'issued_on',
         'extended_by',
         'catatan',
         'file_path',
+        'source',
         'status', 'approved_by', 'approved_at', 'rejection_reason',
         'created_at',
     ];
@@ -25,6 +27,7 @@ class CovernoteExtension extends Model
         return [
             'old_end' => 'date',
             'new_end' => 'date',
+            'issued_on' => 'date',
             'created_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
@@ -33,5 +36,20 @@ class CovernoteExtension extends Model
     public function collateral(): BelongsTo
     {
         return $this->belongsTo(OrderCollateral::class, 'order_collateral_id');
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function extender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'extended_by');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

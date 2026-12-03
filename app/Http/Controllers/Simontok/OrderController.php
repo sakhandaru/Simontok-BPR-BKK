@@ -281,7 +281,8 @@ class OrderController extends Controller
             'collaterals.checklists.orderDocument.uploader:id,name',
             'collaterals.documents.uploader:id,name',
             'collaterals.handovers',
-            'collaterals.covernoteExtensions',
+            'covernoteExtensions.extender:id,name',
+            'covernoteExtensions.approver:id,name',
             'collaterals.progress.user:id,name',
             'progress.collateral.jobType:id,name',
             'progress.user:id,name',
@@ -375,7 +376,7 @@ class OrderController extends Controller
                     || ($order->status === TrackAStatus::MenungguApprovalCovernoteKepalaCabang
                         && in_array($request->user()->roleCode(), ['kabid_ops_cabang', 'kadiv_ops_pusat'], true))),
             'canApproveCovernoteExtension' => $request->user()->hasPermission('covernotes.approve')
-                && $order->collaterals->contains(fn ($collateral) => $collateral->covernoteExtensions->contains('status', 'menunggu_approval')),
+                && $order->covernoteExtensions->contains('status', 'menunggu_approval'),
             'canEscalateCovernote' => in_array($request->user()->roleCode(), ['admin_legal_pusat', 'admin_legal_cabang'], true) && $order->status === TrackAStatus::MenungguApprovalCovernote,
             'documentTypes' => [
                 ['value' => 'dokumen_awal', 'label' => 'Dokumen awal'],
