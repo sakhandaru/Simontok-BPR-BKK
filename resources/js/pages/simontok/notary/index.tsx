@@ -58,7 +58,7 @@ export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, fil
                     </section>
                 )}
 
-                <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card md:grid-cols-4">
+                <div className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-card md:grid-cols-5 md:divide-y-0">
                     {statusSummary.map((item) => (
                         <button
                             key={item.key}
