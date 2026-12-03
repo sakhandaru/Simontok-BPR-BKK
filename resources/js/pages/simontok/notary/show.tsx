@@ -140,6 +140,15 @@ export default function NotaryOrdersShow({
     const selectedCollateral = order.collaterals.find(
         (collateral: any) => String(collateral.id) === progress.data.order_collateral_id,
     );
+    const completedProgressStepNames = new Set(
+        (order.progress ?? [])
+            .filter((item: any) =>
+                String(item.order_collateral_job_id) === progress.data.order_collateral_job_id &&
+                item.completed_at,
+            )
+            .map((item: any) => item.status),
+    );
+    const completedProgressStepCount = selectedProgressSteps.filter((step: string) => completedProgressStepNames.has(step)).length;
     const isFinalProgressStep =
         selectedProgressSteps.length > 0 &&
         progress.data.status ===
@@ -1054,25 +1063,61 @@ export default function NotaryOrdersShow({
                                 />
                                 <InputError message={progress.errors.order_collateral_job_id} />
                             </div>
-                            <div className="grid gap-2">
-                                <Label>Langkah</Label>
-                                <SimSelect
-                                    value={progress.data.status}
-                                    onChange={(value) =>
-                                        progress.setData('status', value)
-                                    }
-                                    options={(
-                                        progressOptions[
-                                            progress.data.order_collateral_job_id
-                                        ] ?? []
-                                    ).map((step: string) => ({
-                                        value: step,
-                                        label: step,
-                                    }))}
-                                    placeholder="Pilih langkah"
-                                />
+                            <fieldset className="grid gap-2 md:col-span-2 lg:col-span-3">
+                                <legend className="mb-1 text-sm font-medium">Langkah</legend>
+                                <p className="text-sm text-muted-foreground">Pilih langkah berikutnya sesuai urutan. Langkah yang sudah tercatat dapat dipilih untuk diperbarui.</p>
+                                {selectedProgressSteps.length > 0 ? (
+                                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                        {selectedProgressSteps.map((step: string, index: number) => {
+                                            const isCompleted = completedProgressStepNames.has(step);
+                                            const isNextStep = index === completedProgressStepCount;
+                                            const isFinalStep = index === selectedProgressSteps.length - 1;
+                                            const isFinalReupload = isFinalStep && completedProgressStepCount >= selectedProgressSteps.length - 1;
+                                            const isAvailable = isCompleted || isNextStep || isFinalReupload;
+                                            const isSelected = progress.data.status === step;
+                                            const stateLabel = isCompleted
+                                                ? 'Sudah tercatat'
+                                                : isNextStep
+                                                    ? isFinalStep
+                                                        ? 'Langkah berikutnya · dokumen final wajib'
+                                                        : 'Langkah berikutnya'
+                                                    : isFinalReupload
+                                                        ? 'Langkah terakhir · dokumen final wajib'
+                                                        : 'Selesaikan langkah sebelumnya';
+
+                                            return (
+                                                <label
+                                                    key={`${index}-${step}`}
+                                                    className={`flex min-h-20 gap-3 rounded-md border p-3 transition-colors ${
+                                                        !isAvailable
+                                                            ? 'cursor-not-allowed bg-muted/30 text-muted-foreground opacity-70'
+                                                            : isSelected
+                                                                ? 'cursor-pointer border-primary bg-primary/5 ring-1 ring-primary'
+                                                                : 'cursor-pointer bg-background hover:border-primary/50 hover:bg-muted/30'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="progress-step"
+                                                        value={step}
+                                                        checked={isSelected}
+                                                        disabled={!isAvailable}
+                                                        onChange={() => progress.setData('status', step)}
+                                                        className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                    />
+                                                    <span className="min-w-0">
+                                                        <span className="block font-medium">{index + 1}. {step}</span>
+                                                        <span className={`mt-1 block text-xs ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>{stateLabel}</span>
+                                                    </span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">Langkah pekerjaan belum tersedia.</p>
+                                )}
                                 <InputError message={progress.errors.status} />
-                            </div>
+                            </fieldset>
                             <div className="grid gap-2 md:col-span-2 lg:col-span-3">
                                 <Label>Catatan progres</Label>
                                 <textarea
