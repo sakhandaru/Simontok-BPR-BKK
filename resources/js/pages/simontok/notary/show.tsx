@@ -1119,10 +1119,11 @@ export default function NotaryOrdersShow({
                                 <InputError message={progress.errors.status} />
                             </fieldset>
                             <div className="grid gap-2 md:col-span-2">
-                                <Label>Catatan progres</Label>
+                                <Label>Catatan progres (opsional)</Label>
                                 <textarea
                                     className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
                                     value={progress.data.catatan}
+                                    placeholder="Tambahkan keterangan jika diperlukan"
                                     onChange={(e) =>
                                         progress.setData(
                                             'catatan',

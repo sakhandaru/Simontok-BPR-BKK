@@ -788,7 +788,7 @@ class NotaryPortalController extends Controller
             'order_collateral_id' => ['required', 'integer', 'exists:order_collaterals,id'],
             'order_collateral_job_id' => ['required', 'integer', 'exists:order_collateral_jobs,id'],
             'status' => ['required', 'string', 'max:120'],
-            'catatan' => ['required', 'string', 'max:2000'],
+            'catatan' => ['nullable', 'string', 'max:2000'],
             'evidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'final_documents' => ['nullable', 'array'],
             'final_documents.*' => ['file', 'mimes:pdf', 'max:10240'],
@@ -838,6 +838,7 @@ class NotaryPortalController extends Controller
             $existingFinalProgress = $job->progress()->where('status', $data['status'])->latest('id')->first();
             $progressData = [
                 ...collect($data)->except(['evidence', 'final_documents'])->all(),
+                'catatan' => $data['catatan'] ?? '',
                 'order_collateral_id' => $collateral->id,
                 'order_collateral_job_id' => $job->id,
                 'completed_at' => now(),
