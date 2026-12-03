@@ -15,6 +15,7 @@ type NotaryOrder = {
     status: string;
     branch: string | null;
     sent_to_notary_at: string | null;
+    risk_reasons: string[];
 };
 type CovernoteAlert = { id: number; order_id: number; order_no: string | null; nama_agunan: string | null; covernote_end: string | null; days_left: number };
 type StatusSummary = { key: string; label: string; value: number };
@@ -97,13 +98,14 @@ export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, fil
                                     <th className="px-4 py-3 font-medium">Nasabah</th>
                                     <th className="px-4 py-3 font-medium">Cabang</th>
                                     <th className="px-4 py-3 font-medium">Status</th>
+                                    <th className="px-4 py-3 font-medium">Keterangan risiko</th>
                                     <th className="px-4 py-3 font-medium">Dikirim</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {orders.data.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                                        <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                                             Belum ada pekerjaan yang dikirim ke akun notaris ini.
                                         </td>
                                     </tr>
@@ -121,6 +123,9 @@ export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, fil
                                             </td>
                                             <td className="px-4 py-3">{order.branch}</td>
                                             <td className="px-4 py-3"><SimStatusBadge label={order.status} tone={toneForStatus(order.status)} /></td>
+                                            <td className="px-4 py-3 text-sm">
+                                                {order.risk_reasons.length > 0 ? <span className="text-destructive">{order.risk_reasons.join(' · ')}</span> : <span className="text-muted-foreground">—</span>}
+                                            </td>
                                             <td className="px-4 py-3">{order.sent_to_notary_at}</td>
                                         </tr>
                                     ))
@@ -140,6 +145,7 @@ export default function NotaryOrdersIndex({ orders, isNotaryUser, isMonitor, fil
                                 <div className="grid grid-cols-2 gap-x-3 gap-y-4 text-sm">
                                     <div><div className="text-xs text-muted-foreground">Cabang</div><div className="mt-1 leading-5">{order.branch || '-'}</div></div>
                                     <div className="text-right"><div className="text-xs text-muted-foreground">Dikirim</div><div className="mt-1 leading-5">{order.sent_to_notary_at || '-'}</div></div>
+                                    <div className="col-span-2"><div className="text-xs text-muted-foreground">Keterangan risiko</div><div className={`mt-1 leading-5 ${order.risk_reasons.length > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{order.risk_reasons.join(' · ') || '—'}</div></div>
                                 </div>
                                 <Link href={`/notary/orders/${order.id}`} className="flex h-10 items-center justify-center border border-border text-sm font-medium hover:bg-muted">Buka detail</Link>
                             </article>

@@ -40,6 +40,12 @@ final class OrderRisk
 
     public static function isAtRisk(Order $order, ?CarbonInterface $now = null): bool
     {
+        return self::reasons($order, $now) !== [];
+    }
+
+    /** @return list<string> */
+    public static function reasons(Order $order, ?CarbonInterface $now = null): array
+    {
         $now ??= now();
 
         if (in_array($order->status?->value ?? $order->status, [
@@ -48,23 +54,28 @@ final class OrderRisk
             TrackAStatus::DitolakNotaris->value,
             TrackAStatus::PerluPengalihanNotaris->value,
         ], true)) {
-            return false;
+            return [];
         }
 
         $order->loadMissing(['collaterals.jobs.progress', 'stepFees']);
+        $reasons = [];
 
         foreach ($order->collaterals as $collateral) {
             if ($collateral->covernote_status !== TrackCCovernoteStatus::DigantiSertifikat
                 && $collateral->covernote_end?->lt($now->toDateString())) {
-                return true;
+                $reasons[] = $collateral->nama_agunan
+                    ? "Covernote {$collateral->nama_agunan} kedaluwarsa"
+                    : 'Covernote kedaluwarsa';
             }
 
             if (self::hasOverdueActiveWork($order, $collateral, $now)) {
-                return true;
+                $reasons[] = $collateral->nama_agunan
+                    ? "SLA pekerjaan {$collateral->nama_agunan} terlewati"
+                    : 'SLA pekerjaan terlewati';
             }
         }
 
-        return false;
+        return array_values(array_unique($reasons));
     }
 
     public static function refresh(Order $order, ?CarbonInterface $now = null): bool

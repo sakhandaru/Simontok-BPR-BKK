@@ -86,7 +86,7 @@ class NotaryPortalController extends Controller
 
         return Inertia::render('simontok/notary/index', [
             'orders' => Order::query()
-                ->with(['branch:id,code,name'])
+                ->with(['branch:id,code,name', 'collaterals.jobs.progress', 'stepFees'])
                 ->when(! $isMonitor, fn ($query) => $query->where('notary_id', $notaryId))
                 ->whereNotNull('sent_to_notary_at')
                 ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where(fn ($query) => $query->where('order_no', 'like', "%{$search}%")->orWhere('customer_name', 'like', "%{$search}%")->orWhere('no_rekening', 'like', "%{$search}%")))
@@ -104,6 +104,7 @@ class NotaryPortalController extends Controller
                     'status' => $order->status->label(),
                     'branch' => $order->branch?->name,
                     'sent_to_notary_at' => $order->sent_to_notary_at?->format('d M Y H:i'),
+                    'risk_reasons' => OrderRisk::reasons($order),
                 ]),
             'filters' => [
                 'search' => $filters['search'] ?? '',
