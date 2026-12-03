@@ -55,6 +55,7 @@ export default function NotaryOrdersShow({
     canSubmitFinal,
     canRequestAdditionalDocuments,
     canExtendCovernote,
+    canValidateProgress,
     covernoteApprovalPending,
     paymentBlockers,
     agreement,
@@ -70,6 +71,7 @@ export default function NotaryOrdersShow({
     canSubmitFinal: boolean;
     canRequestAdditionalDocuments: boolean;
     canExtendCovernote: boolean;
+    canValidateProgress: boolean;
     covernoteApprovalPending: boolean;
     paymentBlockers: string[];
     agreement: any | null;
@@ -313,6 +315,7 @@ export default function NotaryOrdersShow({
                     <div className="flex flex-wrap gap-2">
                         <NotaryActivityDrawer
                             order={order}
+                            canValidateProgress={canValidateProgress}
                             onOpenEvidence={setEvidencePreview}
                             onOpenFinalDocuments={setFinalDocumentsPreview}
                         />
@@ -1640,10 +1643,12 @@ export default function NotaryOrdersShow({
 
 function NotaryActivityDrawer({
     order,
+    canValidateProgress,
     onOpenEvidence,
     onOpenFinalDocuments,
 }: {
     order: any;
+    canValidateProgress: boolean;
     onOpenEvidence: (item: any) => void;
     onOpenFinalDocuments: (documents: any[]) => void;
 }) {
@@ -1725,18 +1730,28 @@ function NotaryActivityDrawer({
 
                             return (
                                 <div key={item.id} className="grid min-w-0 gap-2 p-3 text-sm">
-                                    <div className="flex min-w-0 items-start gap-2">
-                                        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
-                                        <div className="min-w-0 flex-1">
+                                    <div className="flex min-w-0 items-start justify-between gap-3">
+                                        <div className="flex min-w-0 items-start gap-2">
+                                            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+                                            <div className="min-w-0 flex-1">
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
                                             <div className="mt-1 break-words text-xs text-muted-foreground">{item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}</div>
                                             {item.catatan && <p className="mt-1 break-words text-xs text-muted-foreground">{item.catatan}</p>}
                                             <p className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</p>
+                                            {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             <div className="mt-2 flex flex-wrap gap-2">
                                                 {item.evidence_path && <Button type="button" variant="outline" size="sm" onClick={() => onOpenEvidence(item)}><Eye className="size-4" />Lihat bukti</Button>}
                                                 {isFinal && finalDocuments.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => onOpenFinalDocuments(finalDocuments)}><Eye className="size-4" />Dokumen final ({finalDocuments.length})</Button>}
                                             </div>
                                         </div>
+                                        </div>
+                                        {item.validated_at ? (
+                                            <SimStatusBadge label="Tervalidasi" tone="success" className="shrink-0" />
+                                        ) : canValidateProgress ? (
+                                            <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => router.post(`/orders/${order.id}/progress/${item.id}/validate`, {}, { preserveScroll: true })}>Validasi</Button>
+                                        ) : (
+                                            <SimStatusBadge label="Belum divalidasi" tone="neutral" className="shrink-0" />
+                                        )}
                                     </div>
                                     <time className="pl-4 text-xs text-muted-foreground">{formatTimelineDate(item.created_at)}</time>
                                 </div>

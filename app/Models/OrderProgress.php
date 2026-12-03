@@ -18,12 +18,15 @@ class OrderProgress extends Model
         'completed_at',
         'evidence_path',
         'created_by',
+        'validated_at',
+        'validated_by',
     ];
 
     protected function casts(): array
     {
         return [
             'completed_at' => 'datetime',
+            'validated_at' => 'datetime',
         ];
     }
 
@@ -40,5 +43,10 @@ class OrderProgress extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function validator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by');
     }
 }

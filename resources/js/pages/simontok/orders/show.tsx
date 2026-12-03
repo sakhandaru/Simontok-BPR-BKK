@@ -112,6 +112,7 @@ export default function OrdersShow({
     canUploadPaymentProof,
     canApprovePayment,
     canValidateDocuments,
+    canValidateProgress,
     canManageHandovers,
     canManageOrder,
     canCancelOrder,
@@ -148,6 +149,7 @@ export default function OrdersShow({
     canUploadPaymentProof: boolean;
     canApprovePayment: boolean;
     canValidateDocuments: boolean;
+    canValidateProgress: boolean;
     canManageHandovers: boolean;
     canManageOrder: boolean;
     canCancelOrder: boolean;
@@ -668,6 +670,7 @@ export default function OrdersShow({
                             <OrderActivityDrawer
                                 order={order}
                                 stepFees={stepFees}
+                                canValidateProgress={canValidateProgress}
                                 onOpenFinalDocuments={(documents) => {
                                     setProgressDocumentsPreview(documents);
                                     setProgressDocumentPreview(documents[0] ?? null);
@@ -2438,10 +2441,12 @@ export default function OrdersShow({
 function OrderActivityDrawer({
     order,
     stepFees,
+    canValidateProgress,
     onOpenFinalDocuments,
 }: {
     order: any;
     stepFees: { order_collateral_id: number; step_name: string }[];
+    canValidateProgress: boolean;
     onOpenFinalDocuments: (documents: any[]) => void;
 }) {
     const [tab, setTab] = useState<'status' | 'progress'>('status');
@@ -2531,32 +2536,42 @@ function OrderActivityDrawer({
 
                         return (
                             <div key={item.id} className="grid min-w-0 gap-2 p-3 text-sm">
-                                <div className="flex items-start gap-2">
-                                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
-                                    <div className="min-w-0 flex-1">
-                                        <div className="break-words font-medium">{progressLabel(item.status)}</div>
-                                        <div className="mt-1 break-words text-xs text-muted-foreground">{item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Jenis agunan'}</div>
-                                        <div className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</div>
-                                        {finalDocuments.length > 0 && (
-                                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                                                <SimStatusBadge label={allFinalDocumentsValidated ? 'Tervalidasi' : 'Menunggu validasi'} tone={allFinalDocumentsValidated ? 'success' : 'warning'} />
-                                                <Button type="button" variant="outline" size="sm" onClick={() => onOpenFinalDocuments(finalDocuments)}>
-                                                    <Eye className="size-4" />
-                                                    Dokumen final ({finalDocuments.length})
-                                                </Button>
-                                            </div>
-                                        )}
-                                        {item.evidence_path && (
-                                            <div className="mt-2">
-                                                <Button asChild type="button" variant="outline" size="sm">
-                                                    <a href={`/orders/${order.id}/progress/${item.id}/evidence`} target="_blank" rel="noreferrer">
+                                <div className="flex min-w-0 items-start justify-between gap-3">
+                                    <div className="flex min-w-0 items-start gap-2">
+                                        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="break-words font-medium">{progressLabel(item.status)}</div>
+                                            <div className="mt-1 break-words text-xs text-muted-foreground">{item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Jenis agunan'}</div>
+                                            <div className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</div>
+                                            {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
+                                            {finalDocuments.length > 0 && (
+                                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                    <SimStatusBadge label={allFinalDocumentsValidated ? 'Tervalidasi' : 'Menunggu validasi'} tone={allFinalDocumentsValidated ? 'success' : 'warning'} />
+                                                    <Button type="button" variant="outline" size="sm" onClick={() => onOpenFinalDocuments(finalDocuments)}>
                                                         <Eye className="size-4" />
-                                                        Bukti langkah
-                                                    </a>
-                                                </Button>
-                                            </div>
-                                        )}
+                                                        Dokumen final ({finalDocuments.length})
+                                                    </Button>
+                                                </div>
+                                            )}
+                                            {item.evidence_path && (
+                                                <div className="mt-2">
+                                                    <Button asChild type="button" variant="outline" size="sm">
+                                                        <a href={`/orders/${order.id}/progress/${item.id}/evidence`} target="_blank" rel="noreferrer">
+                                                            <Eye className="size-4" />
+                                                            Bukti langkah
+                                                        </a>
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
+                                {item.validated_at ? (
+                                    <SimStatusBadge label="Tervalidasi" tone="success" className="shrink-0" />
+                                ) : canValidateProgress ? (
+                                    <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => router.post(`/orders/${order.id}/progress/${item.id}/validate`, {}, { preserveScroll: true })}>Validasi</Button>
+                                ) : (
+                                    <SimStatusBadge label="Belum divalidasi" tone="neutral" className="shrink-0" />
+                                )}
                                 </div>
                                 <time className="pl-4 text-xs text-muted-foreground">{formatTimelineDate(item.created_at)}</time>
                             </div>

@@ -160,6 +160,7 @@ class NotaryPortalController extends Controller
             'revisions.collateral.jobType:id,name',
             'revisions.requester:id,name',
             'progress.collateral.jobType:id,name',
+            'progress.validator:id,name',
             'progress.job.jobType:id,name',
             'progress.user:id,name',
             'documents.uploader:id,name',
@@ -222,6 +223,7 @@ class NotaryPortalController extends Controller
             'canViewDocuments' => $canViewDocuments,
             'canRequestInvoice' => $canAct && ! $covernoteApprovalPending && (bool) $order->notary_agreement_acknowledged_at && in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true) && in_array($order->paymentRequest?->status, [null, TrackDPaymentStatus::DitolakAdmin], true) && $paymentBlockers === [],
             'canAddProgress' => $canAddProgress,
+            'canValidateProgress' => $request->user()->hasPermission('documents.validate') && ! $request->user()->notary_id,
             'canRequestAdditionalDocuments' => $canAct && ! $covernoteApprovalPending && $covernoteApprovedStage,
             'canSubmitFinal' => $canAct && ! $covernoteApprovalPending && $progressComplete && $order->status === TrackAStatus::DraftDiunggah && $order->documents()->where('document_type', 'final')->exists(),
             'canExtendCovernote' => $canExtendCovernote,
@@ -766,6 +768,29 @@ class NotaryPortalController extends Controller
         });
 
         return back()->with('success', 'Order ditolak.');
+    }
+
+    public function validateProgress(Request $request, Order $order, OrderProgress $progress): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user?->hasPermission('documents.validate') && ! $user->notary_id, 403);
+        abort_unless($order->isVisibleTo($user), 404);
+        abort_unless((int) $progress->order_id === (int) $order->id && $progress->completed_at !== null, 404);
+        abort_unless($progress->validated_at === null, 422, 'Catatan progres ini sudah divalidasi.');
+
+        DB::transaction(function () use ($request, $order, $progress) {
+            $progress->update([
+                'validated_at' => now(),
+                'validated_by' => $request->user()->id,
+            ]);
+
+            Audit::record($request, 'notary_portal', $order, 'validate_progress', 'Admin Legal memvalidasi catatan progres notaris.', [
+                'progress_id' => $progress->id,
+                'progress_status' => $progress->status,
+            ]);
+        });
+
+        return back()->with('success', 'Catatan progres berhasil divalidasi.');
     }
 
     public function storeProgress(Request $request, Order $order): RedirectResponse

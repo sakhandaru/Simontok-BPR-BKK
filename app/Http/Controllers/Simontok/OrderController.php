@@ -285,6 +285,7 @@ class OrderController extends Controller
             'covernoteExtensions.approver:id,name',
             'collaterals.progress.user:id,name',
             'progress.collateral.jobType:id,name',
+            'progress.validator:id,name',
             'progress.user:id,name',
             'documentRequests.requester:id,name',
             'documentRequests.document:id,original_name,file_size,stored_path',
@@ -354,6 +355,7 @@ class OrderController extends Controller
                 ], true)
                 && $order->status === TrackAStatus::DokumenFisikDiterima,
             'canValidateDocuments' => $request->user()->hasPermission('documents.validate'),
+            'canValidateProgress' => $request->user()->hasPermission('documents.validate') && ! $request->user()->notary_id,
             'canManageHandovers' => $request->user()->hasPermission('handovers.manage') && $order->status === TrackAStatus::DokumenFinalDiunggah,
             'canManageOrder' => $request->user()->hasPermission('orders.manage'),
             'canCancelOrder' => $request->user()->hasPermission('orders.cancel') && ! in_array($order->status, [TrackAStatus::Selesai, TrackAStatus::Dibatalkan], true),
