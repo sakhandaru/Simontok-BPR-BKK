@@ -714,6 +714,7 @@ export default function NotaryOrdersShow({
                             <Button
                                 type="button"
                                 variant="outline"
+                                className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]"
                                 onClick={() => setAcceptRequestOpen(true)}
                             >
                                 <FileText className="size-4" />
