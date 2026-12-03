@@ -117,4 +117,22 @@ class JobTypeController extends Controller
 
         return back()->with('success', 'Jenis pekerjaan diperbarui.');
     }
+
+    public function updateStatus(Request $request, JobType $jobType): RedirectResponse
+    {
+        $data = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $wasActive = (bool) $jobType->is_active;
+        $isActive = (bool) $data['is_active'];
+        $jobType->update(['is_active' => $isActive]);
+
+        Audit::record($request, 'masters', $jobType, $isActive ? 'activate_job_type' : 'deactivate_job_type', $isActive ? 'Jenis pekerjaan diaktifkan.' : 'Jenis pekerjaan dinonaktifkan.', [
+            'before' => ['is_active' => $wasActive],
+            'after' => ['is_active' => $isActive],
+        ]);
+
+        return back()->with('success', $isActive ? 'Jenis pekerjaan diaktifkan.' : 'Jenis pekerjaan dinonaktifkan.');
+    }
 }

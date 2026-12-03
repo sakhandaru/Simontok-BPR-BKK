@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Edit3, Plus, X } from 'lucide-react';
+import { Edit3, Plus, Power, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,7 @@ export default function JobTypes({ jobTypes, filters, documents }: { jobTypes: {
     const editJobType = (jobType: JobType) => { setEditingId(jobType.id); setData({ code: jobType.code, name: jobType.name, steps: jobType.steps.map((step) => step.name).join('\n'), sla_days: jobType.sla_days ? String(jobType.sla_days) : '', document_ids: jobType.document_ids ?? [], is_active: jobType.is_active }); setFormOpen(true); };
     const openCreate = () => { reset(); setEditingId(null); setFormOpen(true); };
     const cancelEdit = () => { reset(); setEditingId(null); setFormOpen(false); };
+    const toggleStatus = (jobType: JobType) => router.patch(`/job-types/${jobType.id}/status`, { is_active: !jobType.is_active }, { preserveScroll: true });
 
     return (
         <>
@@ -46,7 +47,7 @@ export default function JobTypes({ jobTypes, filters, documents }: { jobTypes: {
                             <tbody>
                                 {sortedRows.map((jobType) => (
                                     <tr key={jobType.id} className="border-t align-top">
-                                        <td className="px-4 py-3 font-medium">{jobType.code}</td><td className="px-4 py-3">{jobType.name}</td><td className="px-4 py-3">{jobType.sla_days ? <span className="font-medium">{jobType.sla_days} hari</span> : <span className="text-muted-foreground">Belum diatur</span>}<div className="text-xs text-muted-foreground">Hari kalender</div></td><td className="px-4 py-3 text-muted-foreground">{jobType.steps.map((step) => step.name).join(' -> ') || '-'}</td><td className="max-w-56 px-4 py-3"><DocumentSummary documents={jobType.documents} /></td><td className="px-4 py-3"><SimStatusBadge label={jobType.is_active ? 'Aktif' : 'Nonaktif'} tone={jobType.is_active ? 'success' : 'neutral'} /></td><td className="px-4 py-3"><Button type="button" variant="ghost" size="sm" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit</Button></td>
+                                        <td className="px-4 py-3 font-medium">{jobType.code}</td><td className="px-4 py-3">{jobType.name}</td><td className="px-4 py-3">{jobType.sla_days ? <span className="font-medium">{jobType.sla_days} hari</span> : <span className="text-muted-foreground">Belum diatur</span>}<div className="text-xs text-muted-foreground">Hari kalender</div></td><td className="px-4 py-3 text-muted-foreground">{jobType.steps.map((step) => step.name).join(' -> ') || '-'}</td><td className="max-w-56 px-4 py-3"><DocumentSummary documents={jobType.documents} /></td><td className="px-4 py-3"><SimStatusBadge label={jobType.is_active ? 'Aktif' : 'Nonaktif'} tone={jobType.is_active ? 'success' : 'neutral'} /></td><td className="px-4 py-3"><div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit</Button><Button type="button" variant="ghost" size="sm" onClick={() => toggleStatus(jobType)}><Power className="size-4" />{jobType.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button></div></td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -55,7 +56,7 @@ export default function JobTypes({ jobTypes, filters, documents }: { jobTypes: {
                     {sortedRows.map((jobType) => <article key={jobType.id} className="space-y-4 border border-border bg-card p-4">
                         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="text-lg font-medium leading-6">{jobType.name}</div><div className="mt-1 text-sm text-muted-foreground">{jobType.code}</div></div><SimStatusBadge label={jobType.is_active ? 'Aktif' : 'Nonaktif'} tone={jobType.is_active ? 'success' : 'neutral'} /></div>
                         <div className="grid grid-cols-2 gap-3 text-sm"><div><div className="text-xs text-muted-foreground">SLA default</div><div className="mt-1">{jobType.sla_days ? `${jobType.sla_days} hari kalender` : 'Belum diatur'}</div></div><div><div className="text-xs text-muted-foreground">Langkah proses</div><div className="mt-1 leading-5 text-muted-foreground">{jobType.steps.map((step) => step.name).join(' -> ') || 'Belum ada langkah'}</div></div></div><div className="border-t pt-3 text-sm"><div className="text-xs text-muted-foreground">Dokumen wajib</div><div className="mt-1"><DocumentSummary documents={jobType.documents} /></div></div>
-                        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit jenis pekerjaan</Button>
+                        <div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" size="sm" className="w-full" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit</Button><Button type="button" variant="outline" size="sm" className="w-full" onClick={() => toggleStatus(jobType)}><Power className="size-4" />{jobType.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button></div>
                     </article>)}
                 </div>
                 <Dialog open={formOpen} onOpenChange={(open) => { if (!open) cancelEdit(); }}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"><DialogHeader><DialogTitle>{editingId ? 'Edit jenis pekerjaan' : 'Tambah jenis pekerjaan'}</DialogTitle><DialogDescription>Atur kode, nama, dan langkah proses untuk jenis pekerjaan ini.</DialogDescription></DialogHeader><form onSubmit={submit} className="grid gap-4">

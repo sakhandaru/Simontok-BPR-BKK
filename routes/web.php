@@ -166,6 +166,7 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::middleware('permission:job_types.manage')->group(function () {
         Route::resource('job-types', JobTypeController::class)->only(['index', 'store', 'update']);
+        Route::patch('job-types/{jobType}/status', [JobTypeController::class, 'updateStatus'])->name('job-types.update-status');
         Route::resource('document-masters', DocumentChecklistController::class)->only(['index', 'store', 'update'])->parameters(['document-masters' => 'documentChecklist']);
     });
     Route::middleware('permission:users.manage')->group(function () {
