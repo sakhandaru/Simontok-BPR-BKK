@@ -475,6 +475,65 @@ class NotaryPortalController extends Controller
         return to_route('notary.orders.transition', $order)->with('success', 'Dokumen awal diterima. Lengkapi biaya langkah dan covernote.');
     }
 
+    public function acceptAndRequestDocuments(Request $request, Order $order): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        abort_unless($this->canAct($request) && $order->status === TrackAStatus::MenungguVerifikasiNotaris, 422, 'Order sudah diproses atau belum tersedia untuk diterima.');
+
+        $data = $request->validate([
+            'requests' => ['required', 'array', 'min:1'],
+            'requests.*.order_collateral_id' => ['nullable', 'integer', 'exists:order_collaterals,id'],
+            'requests.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
+            'requests.*.reason' => ['required', 'string', 'max:2000'],
+        ]);
+
+        foreach ($data['requests'] as $documentRequest) {
+            if ($documentRequest['order_collateral_id'] ?? null) {
+                abort_unless($order->collaterals()->whereKey($documentRequest['order_collateral_id'])->exists(), 403);
+            }
+
+            abort_unless(
+                ! $order->documentRequests()->where('name', $documentRequest['name'])->whereIn('status', ['diminta', 'diunggah'])->exists(),
+                422,
+                "Permintaan dokumen {$documentRequest['name']} masih terbuka.",
+            );
+        }
+
+        DB::transaction(function () use ($request, $order, $data) {
+            $before = $order->status;
+            $order->update(['status' => TrackAStatus::PersiapanPekerjaan]);
+            $order->collaterals()->update(['doc_status' => TrackBDocStatus::DokumenValid]);
+
+            $this->recordStatus($request, $order, 'A', $before->value, TrackAStatus::PersiapanPekerjaan->value, 'Order diterima notaris; dokumen tambahan diminta kepada Admin Legal.');
+
+            foreach ($order->collaterals as $collateral) {
+                $this->recordStatus($request, $order, 'B', TrackBDocStatus::MenungguVerifikasi->value, TrackBDocStatus::DokumenValid->value, 'Dokumen agunan diterima untuk diproses.', $collateral);
+            }
+
+            $names = [];
+            foreach ($data['requests'] as $documentRequest) {
+                $order->documentRequests()->create([
+                    ...$documentRequest,
+                    'requested_by' => $request->user()->id,
+                    'status' => 'diminta',
+                ]);
+                $names[] = $documentRequest['name'];
+            }
+
+            Audit::record($request, 'notary_portal', $order, 'accept_and_request_documents', 'Notaris menerima order dan meminta dokumen tambahan.', [
+                'requested_documents' => $data['requests'],
+            ]);
+
+            InAppNotification::forOrderMaker(
+                $order,
+                'Order diterima dengan permintaan dokumen',
+                "Order {$order->order_no} diterima notaris. Dokumen yang diminta: ".implode(', ', $names).'.',
+            );
+        });
+
+        return to_route('notary.orders.transition', $order)->with('success', 'Order diterima dan permintaan dokumen tambahan dikirim ke Admin Legal.');
+    }
+
     public function submitCovernote(Request $request, Order $order): RedirectResponse
     {
         $this->authorizeOrder($request, $order);

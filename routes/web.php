@@ -122,6 +122,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('notary/orders/{order}/agreement/preview', [NotaryPortalController::class, 'agreementPreview'])->name('notary.orders.agreement.preview');
         Route::middleware('permission:notary.actions')->group(function () {
             Route::post('notary/orders/{order}/accept-documents', [NotaryPortalController::class, 'acceptDocuments'])->name('notary.orders.accept-documents');
+            Route::post('notary/orders/{order}/accept-and-request-documents', [NotaryPortalController::class, 'acceptAndRequestDocuments'])->name('notary.orders.accept-and-request-documents');
             Route::post('notary/orders/{order}/agreement/acknowledge', [NotaryPortalController::class, 'acknowledgeAgreement'])->name('notary.orders.agreement.acknowledge');
             Route::put('notary/orders/{order}/step-fees', [NotaryPortalController::class, 'saveStepFees'])->name('notary.orders.step-fees.update');
             Route::post('notary/orders/{order}/covernote', [NotaryPortalController::class, 'submitCovernote'])->name('notary.orders.covernote.store');

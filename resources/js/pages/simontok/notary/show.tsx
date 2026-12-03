@@ -8,6 +8,7 @@ import {
     Eye,
     FileText,
     FileUp,
+    Plus,
     Save,
     Send,
     X,
@@ -74,6 +75,7 @@ export default function NotaryOrdersShow({
     const [finalDocumentsPreview, setFinalDocumentsPreview] = useState<any[] | null>(null);
     const [paymentProofPreview, setPaymentProofPreview] = useState<any | null>(null);
     const [documentRequestOpen, setDocumentRequestOpen] = useState(false);
+    const [acceptRequestOpen, setAcceptRequestOpen] = useState(false);
     const [covernoteOpen, setCovernoteOpen] = useState(false);
     const latestRejectedCovernoteExtension = order.collaterals
         .flatMap((collateral: any) => collateral.covernote_extensions ?? [])
@@ -123,6 +125,9 @@ export default function NotaryOrdersShow({
         name: '',
         reason: '',
     });
+    const acceptRequest = useForm({
+        requests: [{ order_collateral_id: '', name: '', reason: '' }],
+    });
     const selectedProgressSteps =
         progressOptions[progress.data.order_collateral_job_id] ?? [];
     const selectedCollateral = order.collaterals.find(
@@ -153,6 +158,17 @@ export default function NotaryOrdersShow({
             {},
             { preserveScroll: true },
         );
+    };
+
+    const submitAcceptRequest = (event: FormEvent) => {
+        event.preventDefault();
+        acceptRequest.post(`/notary/orders/${order.id}/accept-and-request-documents`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                acceptRequest.reset();
+                setAcceptRequestOpen(false);
+            },
+        });
     };
 
     const submitRevision = (event: FormEvent) => {
@@ -682,7 +698,7 @@ export default function NotaryOrdersShow({
                         </p>
                         {!initialDocumentsComplete && (
                             <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-300">
-                                Checklist belum lengkap. Minta perbaikan untuk:{' '}
+                                Dokumen awal belum lengkap. Anda dapat menerima order sambil meminta dokumen berikut dilengkapi:{' '}
                                 {missingInitialDocuments.join(', ') || 'dokumen awal'}.
                             </div>
                         )}
@@ -693,7 +709,15 @@ export default function NotaryOrdersShow({
                                 disabled={!initialDocumentsComplete}
                             >
                                 <Check className="size-4" />
-                                Terima dokumen
+                                Terima
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setAcceptRequestOpen(true)}
+                            >
+                                <FileText className="size-4" />
+                                Terima dan minta dokumen tambahan
                             </Button>
                             <Button
                                 type="button"
@@ -736,6 +760,57 @@ export default function NotaryOrdersShow({
                             </form>
                         )}
                         </section>
+                    <Dialog open={acceptRequestOpen} onOpenChange={setAcceptRequestOpen}>
+                        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+                            <DialogHeader>
+                                <DialogTitle>Terima dan minta dokumen tambahan</DialogTitle>
+                                <DialogDescription>
+                                    Order akan diterima dan Admin Legal akan menerima daftar dokumen yang perlu dilengkapi.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <form onSubmit={submitAcceptRequest} className="grid gap-4">
+                                {acceptRequest.data.requests.map((item, index) => (
+                                    <div key={index} className="grid gap-3 rounded-md border p-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="text-sm font-medium">Dokumen {index + 1}</div>
+                                            {acceptRequest.data.requests.length > 1 && (
+                                                <Button type="button" variant="ghost" size="sm" onClick={() => acceptRequest.setData('requests', acceptRequest.data.requests.filter((_, itemIndex) => itemIndex !== index))}>
+                                                    <X className="size-4" />Hapus
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label>Agunan (opsional)</Label>
+                                            <SimSelect
+                                                value={item.order_collateral_id}
+                                                onChange={(value) => acceptRequest.setData('requests', acceptRequest.data.requests.map((requestItem, itemIndex) => itemIndex === index ? { ...requestItem, order_collateral_id: value } : requestItem))}
+                                                options={order.collaterals.map((collateral: any) => ({ value: String(collateral.id), label: `${collateral.nama_agunan || 'Jenis agunan'} - ${collateral.agunan_id || `AGN-${collateral.id}`} - ${collateral.deskripsi_agunan || 'Tanpa deskripsi'}` }))}
+                                                placeholder="Pilih agunan"
+                                            />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label>Nama dokumen</Label>
+                                            <Input value={item.name} onChange={(event) => acceptRequest.setData('requests', acceptRequest.data.requests.map((requestItem, itemIndex) => itemIndex === index ? { ...requestItem, name: event.target.value } : requestItem))} placeholder="Contoh: Surat kuasa" />
+                                            <InputError message={(acceptRequest.errors as any)[`requests.${index}.name`]} />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label>Alasan/keterangan</Label>
+                                            <Input value={item.reason} onChange={(event) => acceptRequest.setData('requests', acceptRequest.data.requests.map((requestItem, itemIndex) => itemIndex === index ? { ...requestItem, reason: event.target.value } : requestItem))} placeholder="Jelaskan dokumen yang perlu dilengkapi" />
+                                            <InputError message={(acceptRequest.errors as any)[`requests.${index}.reason`]} />
+                                        </div>
+                                    </div>
+                                ))}
+                                <Button type="button" variant="outline" className="w-fit" onClick={() => acceptRequest.setData('requests', [...acceptRequest.data.requests, { order_collateral_id: '', name: '', reason: '' }])}>
+                                    <Plus className="size-4" />Tambah dokumen
+                                </Button>
+                                <InputError message={acceptRequest.errors.requests} />
+                                <div className="flex justify-end gap-2">
+                                    <Button type="button" variant="outline" onClick={() => setAcceptRequestOpen(false)}>Batal</Button>
+                                    <Button disabled={acceptRequest.processing}><Check className="size-4" />Terima dan kirim permintaan</Button>
+                                </div>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
                     </>
                 )}
 
@@ -785,6 +860,7 @@ export default function NotaryOrdersShow({
                             </div>
                         )}
                     </section>
+
                 )}
 
                 <Dialog open={documentRequestOpen} onOpenChange={setDocumentRequestOpen}>
