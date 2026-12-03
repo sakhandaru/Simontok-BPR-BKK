@@ -7,9 +7,37 @@ use App\Enums\TrackCCovernoteStatus;
 use App\Models\Order;
 use App\Models\OrderCollateral;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 final class OrderRisk
 {
+    public static function refreshMatching(Builder $orders): void
+    {
+        (clone $orders)
+            ->where(function (Builder $query): void {
+                $query->where('orders.risk_flag', true)
+                    ->orWhereHas('collaterals', fn (Builder $collaterals) => $collaterals
+                        ->where(fn (Builder $query) => $query
+                            ->whereDate('covernote_end', '<', today())
+                            ->orWhere('sla_due_at', '<', now())));
+            })
+            ->select('orders.*')
+            ->with(['collaterals.jobs.progress', 'stepFees'])
+            ->chunkById(100, function ($batch): void {
+                foreach ($batch as $order) {
+                    self::refresh($order);
+                }
+            }, 'orders.id');
+    }
+
+    public static function constrainOverdueJobs(Builder $jobs): Builder
+    {
+        return $jobs
+            ->whereNotNull('sla_due_at')
+            ->where('sla_due_at', '<', now())
+            ->whereRaw("(SELECT COUNT(DISTINCT risk_fee.step_name) FROM order_step_fees risk_fee WHERE risk_fee.order_collateral_id = order_collateral_jobs.order_collateral_id AND risk_fee.step_name IS NOT NULL) > (SELECT COUNT(DISTINCT risk_progress.status) FROM order_progress risk_progress WHERE risk_progress.order_collateral_job_id = order_collateral_jobs.id AND risk_progress.completed_at IS NOT NULL AND EXISTS (SELECT 1 FROM order_step_fees risk_completed_fee WHERE risk_completed_fee.order_collateral_id = order_collateral_jobs.order_collateral_id AND risk_completed_fee.step_name = risk_progress.status))");
+    }
+
     public static function isAtRisk(Order $order, ?CarbonInterface $now = null): bool
     {
         $now ??= now();
@@ -57,6 +85,7 @@ final class OrderRisk
             ->sortBy(fn ($fee) => [$fee->sort_order, $fee->id])
             ->pluck('step_name')
             ->filter()
+            ->unique()
             ->values();
 
         if ($steps->isEmpty()) {

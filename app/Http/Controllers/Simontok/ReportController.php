@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderCollateral;
 use App\Models\User;
 use App\Support\OrderStages;
+use App\Support\OrderRisk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -36,6 +37,7 @@ class ReportController extends Controller
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
         ]);
         $orders = $this->filteredOrders($filters, $user);
+        OrderRisk::refreshMatching(clone $orders);
         $notaryBranches = $filters['type'] === 'notaries'
             ? Notary::with('branches:id,code,name')->get()->keyBy('id')
             : collect();
@@ -86,7 +88,7 @@ class ReportController extends Controller
                 $finalUploaded = OrderCollateral::whereIn('doc_status', [TrackBDocStatus::FinalDiunggah->value, TrackBDocStatus::FinalDivalidasi->value])->whereHas('order', fn ($query) => $this->applyOrderFilters($query, $filters, $user))->count();
                 $finalValidated = OrderCollateral::where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereHas('order', fn ($query) => $this->applyOrderFilters($query, $filters, $user))->count();
                 $covernoteAttention = OrderCollateral::whereIn('covernote_status', [TrackCCovernoteStatus::Kedaluwarsa->value, TrackCCovernoteStatus::MendekatiJatuhTempo->value])->whereHas('order', fn ($query) => $this->applyOrderFilters($query, $filters, $user))->count();
-                $overdue = OrderCollateral::whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->whereHas('order', function ($query) use ($filters, $closedStatuses, $user): void { $this->applyOrderFilters($query, $filters, $user); $query->whereNotIn('status', $closedStatuses); })->count();
+                $overdue = (clone $orders)->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->whereNotIn('status', $closedStatuses)->count();
                 fputcsv($output, ['Indikator', 'Nilai'], ';');
                 foreach ([['Total order', $total], ['Order aktif', $active], ['Order selesai', $completed], ['Order berisiko', $risk], ['Rasio penyelesaian', ($total > 0 ? round(($completed / $total) * 100) : 0).'%'], ['Dokumen final diunggah', $finalUploaded], ['Dokumen final tervalidasi', $finalValidated], ['Covernote perhatian', $covernoteAttention], ['SLA terlambat', $overdue]] as $row) fputcsv($output, $row, ';');
             } elseif ($filters['type'] === 'branches' || $filters['type'] === 'notaries') {
@@ -143,6 +145,8 @@ class ReportController extends Controller
             ->when($filters['notary_id'] ?? null, fn ($query, int $notaryId) => $query->where('notary_id', $notaryId))
             ->when($filters['date_from'] ?? null, fn ($query, string $date) => $query->whereDate('orders.created_at', '>=', $date))
             ->when($filters['date_to'] ?? null, fn ($query, string $date) => $query->whereDate('orders.created_at', '<=', $date));
+
+        OrderRisk::refreshMatching(clone $orders);
 
         $closedStatuses = [TrackAStatus::Selesai->value, TrackAStatus::Dibatalkan->value, TrackAStatus::DitolakNotaris->value];
         $totalOrders = (clone $orders)->count();
@@ -218,12 +222,9 @@ class ReportController extends Controller
                 'covernote_attention' => OrderCollateral::whereIn('covernote_status', [TrackCCovernoteStatus::Kedaluwarsa->value, TrackCCovernoteStatus::MendekatiJatuhTempo->value])
                     ->whereHas('order', fn ($query) => $this->applyOrderFilters($query, $filters, $user))
                     ->count(),
-                'overdue_sla' => OrderCollateral::whereNotNull('sla_due_at')
-                    ->where('sla_due_at', '<', now())
-                    ->whereHas('order', function ($query) use ($filters, $closedStatuses, $user) {
-                        $this->applyOrderFilters($query, $filters, $user);
-                        $query->whereNotIn('status', $closedStatuses);
-                    })
+                'overdue_sla' => (clone $orders)
+                    ->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))
+                    ->whereNotIn('status', $closedStatuses)
                     ->count(),
             ],
             'byBranch' => (clone $orders)

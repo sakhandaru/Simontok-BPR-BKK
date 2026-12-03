@@ -118,8 +118,7 @@ class RefreshSimontokTracking extends Command
 
         $overdue = OrderCollateral::query()
             ->with('order')
-            ->whereNotNull('sla_due_at')
-            ->where('sla_due_at', '<', now())
+            ->whereHas('jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))
             ->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))
             ->limit(50)
             ->get();

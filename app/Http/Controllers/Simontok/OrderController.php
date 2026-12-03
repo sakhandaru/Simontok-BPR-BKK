@@ -24,6 +24,7 @@ use App\Support\Audit;
 use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
 use App\Support\OrderStages;
+use App\Support\OrderRisk;
 use App\Support\TemporaryOrderDocuments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,7 @@ class OrderController extends Controller
         $branchScopeId = $request->user()->branchScopeId();
 
         $visibleOrders = Order::query()->submitted()->visibleTo($request->user())->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value);
+        OrderRisk::refreshMatching(clone $visibleOrders);
 
         return Inertia::render('simontok/orders/index', [
             'orders' => Order::query()
@@ -78,7 +80,7 @@ class OrderController extends Controller
                 ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
                 ->when($filters['risk'] ?? null, fn ($query) => $query->where('risk_flag', true))
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
-                ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())))
+                ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['payment'] ?? null) === 'none', fn ($query) => $query->doesntHave('paymentRequest'))
                 ->when(($filters['payment'] ?? null) === 'requested', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'diajukan')))
                 ->when(($filters['payment'] ?? null) === 'verified', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'diverifikasi_admin')))
@@ -297,6 +299,7 @@ class OrderController extends Controller
             'statusHistories.actor.notary:id,name',
             'statusHistories' => fn ($query) => $query->latest('created_at'),
         ]);
+        OrderRisk::refresh($order);
 
         $paymentBlockers = $this->paymentBlockers($order);
         $paymentStatus = $order->paymentRequest?->getRawOriginal('status');
@@ -782,6 +785,7 @@ class OrderController extends Controller
         abort_unless($request->user()?->hasPermission('orders.manage'), 403);
         abort_unless($order->status === TrackAStatus::DokumenFisikDiterima, 422, 'Order belum memenuhi tahap penutupan.');
         $order->loadMissing('collaterals', 'paymentRequest');
+        OrderRisk::refresh($order);
         abort_unless($order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi), 422, 'Seluruh dokumen final harus disetujui.');
         abort_unless($order->paymentRequest?->status === TrackDPaymentStatus::Dibayar, 422, 'Pembayaran belum selesai.');
         abort_unless(! $order->risk_flag, 422, 'Order berisiko belum dapat ditutup.');

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Support\OrderStages;
+use App\Support\OrderRisk;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +22,7 @@ class BranchMonitoringController extends Controller
             'focus' => ['nullable', 'in:risk,overdue'],
         ]);
         $closed = OrderStages::closedStatuses();
+        OrderRisk::refreshMatching(Order::query()->submitted());
         $rows = Branch::query()->where('is_active', true)->orderBy('name')->get()->map(function (Branch $branch) use ($closed) {
             $orders = Order::query()->submitted()->where('branch_id', $branch->id)->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value);
 
@@ -34,7 +36,7 @@ class BranchMonitoringController extends Controller
                 'total_orders' => $totalOrders,
                 'active_orders' => (clone $orders)->whereNotIn('status', $closed)->count(),
                 'risk_orders' => (clone $orders)->where('risk_flag', true)->whereNotIn('status', $closed)->count(),
-                'overdue_sla' => (clone $orders)->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->whereNotIn('status', $closed)->count(),
+                'overdue_sla' => (clone $orders)->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->whereNotIn('status', $closed)->count(),
                 'completed_orders' => $completedOrders,
                 'completion_percentage' => $totalOrders > 0 ? round(($completedOrders / $totalOrders) * 100, 1) : 0,
             ];

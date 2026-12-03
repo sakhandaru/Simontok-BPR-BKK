@@ -13,6 +13,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Support\OrderStages;
+use App\Support\OrderRisk;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class DashboardController extends Controller
 
         $closedStatuses = OrderStages::closedStatuses();
         $visibleOrders = Order::query()->submitted()->visibleTo($request->user())->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value);
+        OrderRisk::refreshMatching(clone $visibleOrders);
         $visibleCollaterals = OrderCollateral::whereHas('order', fn ($query) => $query->submitted()->visibleTo($request->user())->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value));
         $activeOrders = (clone $visibleOrders)->whereNotIn('status', $closedStatuses);
         $totalOrders = (clone $visibleOrders)->count();
@@ -43,7 +45,7 @@ class DashboardController extends Controller
                 'risk_orders' => (clone $visibleOrders)->where('risk_flag', true)->count(),
                 'submitted_orders' => (clone $visibleOrders)->whereIn('status', [TrackAStatus::Diajukan->value, TrackAStatus::MenungguApproval->value, TrackAStatus::DisetujuiKepalaCabang->value])->count(),
                 'completed_orders' => $completedOrders,
-                'overdue_sla' => (clone $visibleCollaterals)->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
+                'overdue_sla' => (clone $activeOrders)->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->count(),
                 'due_soon_sla' => (clone $visibleCollaterals)->whereBetween('sla_due_at', [now(), now()->addDays(7)])->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
                 'expired_covernotes' => (clone $visibleCollaterals)->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
                 'pending_handovers' => (clone $visibleCollaterals)->where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereDoesntHave('handovers')->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
@@ -77,7 +79,7 @@ class DashboardController extends Controller
                 'expiredCovernotes' => $this->riskCollaterals(fn ($query) => $query
                     ->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)
                     ->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
-                'overdueSla' => $this->riskCollaterals(fn ($query) => $query->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
+                'overdueSla' => $this->riskCollaterals(fn ($query) => $query->whereHas('jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
                 'pendingHandovers' => $this->riskCollaterals(fn ($query) => $query->where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereDoesntHave('handovers')->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
             ],
             'notaryPerformance' => (clone $visibleOrders)

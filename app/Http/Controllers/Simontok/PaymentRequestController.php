@@ -12,6 +12,7 @@ use App\Models\PaymentRequest;
 use App\Support\Audit;
 use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
+use App\Support\OrderRisk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -228,6 +229,7 @@ class PaymentRequestController extends Controller
             ]);
 
             $order->loadMissing('collaterals');
+            OrderRisk::refresh($order);
             $orderCompleted = $order->status === TrackAStatus::DokumenFisikDiterima
                 && ! $order->risk_flag
                 && $order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi);
@@ -316,6 +318,7 @@ class PaymentRequestController extends Controller
     private function ensurePaymentPrerequisites(Order $order): void
     {
         $order->loadMissing('collaterals');
+        OrderRisk::refresh($order);
 
         if (! in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true)) {
             throw ValidationException::withMessages([

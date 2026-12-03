@@ -898,6 +898,7 @@ class NotaryPortalController extends Controller
     private function paymentBlockers(Order $order): array
     {
         $blockers = [];
+        OrderRisk::refresh($order);
 
         if ($order->collaterals->contains(fn ($collateral) => $collateral->doc_status !== TrackBDocStatus::FinalDivalidasi)) {
             $blockers[] = 'Seluruh dokumen final harus tervalidasi oleh BPR.';
