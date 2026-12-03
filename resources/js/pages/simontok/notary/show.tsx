@@ -723,6 +723,7 @@ export default function NotaryOrdersShow({
                             <Button
                                 type="button"
                                 variant="destructive"
+                                className="ml-auto"
                                 onClick={() => setRejectOpen(!rejectOpen)}
                             >
                                 <X className="size-4" />
