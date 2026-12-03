@@ -1067,7 +1067,7 @@ export default function NotaryOrdersShow({
                                 <legend className="mb-1 text-sm font-medium">Langkah</legend>
                                 <p className="text-sm text-muted-foreground">Pilih langkah berikutnya sesuai urutan. Langkah yang sudah tercatat dapat dipilih untuk diperbarui.</p>
                                 {selectedProgressSteps.length > 0 ? (
-                                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                    <div className="flex flex-wrap gap-2">
                                         {selectedProgressSteps.map((step: string, index: number) => {
                                             const isCompleted = completedProgressStepNames.has(step);
                                             const isNextStep = index === completedProgressStepCount;
@@ -1088,7 +1088,7 @@ export default function NotaryOrdersShow({
                                             return (
                                                 <label
                                                     key={`${index}-${step}`}
-                                                    className={`flex min-h-20 gap-3 rounded-md border p-3 transition-colors ${
+                                                    className={`flex min-h-14 min-w-full items-center gap-2.5 rounded-md border px-3 py-2 transition-colors sm:min-w-[220px] sm:max-w-sm sm:flex-1 ${
                                                         !isAvailable
                                                             ? 'cursor-not-allowed bg-muted/30 text-muted-foreground opacity-70'
                                                             : isSelected
@@ -1103,11 +1103,11 @@ export default function NotaryOrdersShow({
                                                         checked={isSelected}
                                                         disabled={!isAvailable}
                                                         onChange={() => progress.setData('status', step)}
-                                                        className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                        className="size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                                                     />
                                                     <span className="min-w-0">
-                                                        <span className="block font-medium">{index + 1}. {step}</span>
-                                                        <span className={`mt-1 block text-xs ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>{stateLabel}</span>
+                                                        <span className="block truncate text-sm font-medium" title={`${index + 1}. ${step}`}>{index + 1}. {step}</span>
+                                                        <span className={`block truncate text-xs ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} title={stateLabel}>{stateLabel}</span>
                                                     </span>
                                                 </label>
                                             );
