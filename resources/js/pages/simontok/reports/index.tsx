@@ -51,6 +51,7 @@ const reportTrendConfig = {
 } satisfies ChartConfig;
 
 export default function ReportsIndex({
+    directoryMode,
     filters,
     initialTab,
     branchLocked,
@@ -69,6 +70,7 @@ export default function ReportsIndex({
     stalledOrders,
     reportDebtors,
 }: {
+    directoryMode: boolean;
     initialTab: 'summary' | 'orders' | 'debtors' | 'branches' | 'notaries';
     branchLocked: boolean;
     filters: {
@@ -175,7 +177,7 @@ export default function ReportsIndex({
     };
     const exportAction = <ExportReportMenu onSelect={setPreviewType} />;
 
-    if (!filters.branch_id) {
+    if (directoryMode) {
         return (
             <>
                 <Head title="Laporan" />
