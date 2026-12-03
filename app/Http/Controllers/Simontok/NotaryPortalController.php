@@ -44,6 +44,7 @@ class NotaryPortalController extends Controller
         $visibleSentOrders = Order::query()
             ->when(! $isMonitor, fn ($query) => $query->where('notary_id', $notaryId))
             ->whereNotNull('sent_to_notary_at');
+        OrderRisk::refreshMatching(clone $visibleSentOrders);
         $statusCounts = (clone $visibleSentOrders)
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
@@ -105,10 +106,10 @@ class NotaryPortalController extends Controller
                 'status' => $status?->value ?? '',
             ],
             'statusSummary' => [
-                ['key' => 'total', 'label' => 'Total pekerjaan', 'value' => $statusCounts->sum()],
-                ['key' => 'verification', 'label' => 'Menunggu verifikasi', 'value' => $countStatuses([TrackAStatus::MenungguVerifikasiNotaris])],
-                ['key' => 'action', 'label' => 'Perlu tindakan', 'value' => $countStatuses([TrackAStatus::PerbaikanDokumen, TrackAStatus::PerbaikanCovernote, TrackAStatus::PersiapanPekerjaan])],
+                ['key' => 'total', 'label' => 'Total order', 'value' => $statusCounts->sum()],
+                ['key' => 'risk', 'label' => 'Berisiko', 'value' => (clone $visibleSentOrders)->where('risk_flag', true)->count()],
                 ['key' => 'completed', 'label' => 'Selesai', 'value' => $countStatuses([TrackAStatus::Selesai])],
+                ['key' => 'cancelled', 'label' => 'Dibatalkan', 'value' => $countStatuses([TrackAStatus::Dibatalkan])],
             ],
             'covernoteAlerts' => $covernoteAlerts,
             'statusOptions' => array_map(fn (TrackAStatus $status) => ['value' => $status->value, 'label' => $status->label()], TrackAStatus::cases()),
