@@ -130,15 +130,15 @@ export function MobileBottomNav() {
                                 <Menu className="size-5" />
                             </Button>
                         </DialogTrigger>
-                        <DialogContent className="fixed top-auto bottom-0 left-0 max-h-[min(78dvh,44rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-0 shadow-xl duration-200 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-bottom-8 sm:left-1/2 sm:bottom-5 sm:w-[min(42rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-4">
-                            <DialogHeader className="shrink-0 border-b px-5 py-4 text-left">
-                                <DialogTitle className="text-base">Menu</DialogTitle>
+                        <DialogContent className="fixed top-auto bottom-0 left-0 max-h-[min(68dvh,38rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-0 shadow-xl duration-200 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-bottom-8 sm:left-1/2 sm:bottom-5 sm:w-[min(42rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-4">
+                            <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
+                                <DialogTitle className="text-sm">Menu</DialogTitle>
                             </DialogHeader>
-                            <div className="overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
+                            <div className="overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
                                 {visibleSections.map((section) => (
-                                    <section key={section.label} className="mb-5 last:mb-0">
-                                        <h2 className="mb-2 text-xs font-medium text-muted-foreground">{section.label}</h2>
-                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    <section key={section.label} className="mb-3 last:mb-0">
+                                        <h2 className="mb-1.5 text-[11px] font-medium text-muted-foreground">{section.label}</h2>
+                                        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
                                             {section.items.map((item) => {
                                                 const active = isCurrentOrParentUrl(item.href);
                                                 return (
@@ -147,10 +147,10 @@ export function MobileBottomNav() {
                                                         href={item.href}
                                                         onClick={() => setMenuOpen(false)}
                                                         aria-current={active ? 'page' : undefined}
-                                                        className={`flex min-h-16 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-foreground/20 bg-muted font-medium text-foreground' : 'border-transparent text-foreground hover:border-border hover:bg-muted/70'}`}
+                                                        className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-1.5 py-2 text-center text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-foreground/20 bg-muted font-medium text-foreground' : 'border-transparent text-foreground hover:border-border hover:bg-muted/70'}`}
                                                     >
-                                                        <item.icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                                        <span className="leading-snug">{item.label}</span>
+                                                        <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                                        <span>{item.label}</span>
                                                     </Link>
                                                 );
                                             })}
