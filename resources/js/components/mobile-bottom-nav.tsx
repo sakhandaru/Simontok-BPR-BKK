@@ -105,7 +105,7 @@ export function MobileBottomNav() {
             items: [{ label: 'Pengaturan Akun', href: '/settings/profile', icon: UserRoundCog }],
         });
     }
-    const visibleSections = sections.filter((section) => section.items.length > 0);
+    const menuItems = sections.flatMap((section) => section.items);
     const quickItems = isNotary
         ? can('notary.portal') ? [{ label: 'Portal Notaris', href: '/notary/orders', icon: LayoutGrid }] : []
         : [
@@ -130,33 +130,26 @@ export function MobileBottomNav() {
                                 <Menu className="size-5" />
                             </Button>
                         </DialogTrigger>
-                        <DialogContent className="fixed top-auto bottom-0 left-0 max-h-[min(68dvh,38rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-0 shadow-xl duration-200 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-bottom-8 sm:left-1/2 sm:bottom-5 sm:w-[min(42rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-4">
+                        <DialogContent className="fixed top-auto bottom-0 left-0 max-h-[min(68dvh,38rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-0 shadow-xl duration-200 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-bottom-8 [&_[data-slot=dialog-close]]:top-3 [&_[data-slot=dialog-close]]:right-3 [&_[data-slot=dialog-close]]:size-8 [&_[data-slot=dialog-close]_svg]:size-3.5 sm:left-1/2 sm:bottom-5 sm:w-[min(42rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-4">
                             <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
                                 <DialogTitle className="text-sm">Menu</DialogTitle>
                             </DialogHeader>
-                            <div className="overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-                                {visibleSections.map((section) => (
-                                    <section key={section.label} className="mb-3 last:mb-0">
-                                        <h2 className="mb-1.5 text-[11px] font-medium text-muted-foreground">{section.label}</h2>
-                                        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-                                            {section.items.map((item) => {
-                                                const active = isCurrentOrParentUrl(item.href);
-                                                return (
-                                                    <Link
-                                                        key={item.href}
-                                                        href={item.href}
-                                                        onClick={() => setMenuOpen(false)}
-                                                        aria-current={active ? 'page' : undefined}
-                                                        className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-1.5 py-2 text-center text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-foreground/20 bg-muted font-medium text-foreground' : 'border-transparent text-foreground hover:border-border hover:bg-muted/70'}`}
-                                                    >
-                                                        <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                                        <span>{item.label}</span>
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
-                                ))}
+                            <div className="grid min-h-0 grid-cols-3 gap-1.5 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:grid-cols-4">
+                                {menuItems.map((item) => {
+                                    const active = isCurrentOrParentUrl(item.href);
+                                    return (
+                                        <Link
+                                            key={item.href}
+                                            href={item.href}
+                                            onClick={() => setMenuOpen(false)}
+                                            aria-current={active ? 'page' : undefined}
+                                            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-1.5 py-2 text-center text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-foreground/20 bg-muted font-medium text-foreground' : 'border-transparent text-foreground hover:border-border hover:bg-muted/70'}`}
+                                        >
+                                            <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                            <span>{item.label}</span>
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         </DialogContent>
                     </Dialog>
