@@ -31,8 +31,6 @@ class AuditLogController extends Controller
             'action' => ['nullable', 'string', 'max:50'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
-            'entity_type' => ['nullable', 'string', 'max:50'],
-            'entity_id' => ['nullable', 'integer', 'min:1'],
             'sort' => ['nullable', 'string', 'in:created_at,actor_name,module,action,description,entity_type,entity_id,ip_address'],
             'direction' => ['nullable', 'string', 'in:asc,desc'],
         ]);
@@ -63,8 +61,6 @@ class AuditLogController extends Controller
             ->when($filters['action'] ?? null, fn ($query, string $action) => $query->where('action', $action))
             ->when($filters['date_from'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '>=', $date))
             ->when($filters['date_to'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '<=', $date))
-            ->when($filters['entity_type'] ?? null, fn ($query, string $entityType) => $query->where('entity_type', $entityType))
-            ->when($filters['entity_id'] ?? null, fn ($query, int $entityId) => $query->where('entity_id', $entityId))
             ->orderBy($sortColumns[$sort], $direction)
             ->when($sort !== 'created_at', fn ($query) => $query->orderByDesc('created_at'));
 
@@ -75,8 +71,6 @@ class AuditLogController extends Controller
                 'action' => $filters['action'] ?? '',
                 'date_from' => $filters['date_from'] ?? '',
                 'date_to' => $filters['date_to'] ?? '',
-                'entity_type' => $filters['entity_type'] ?? '',
-                'entity_id' => $filters['entity_id'] ?? '',
                 'sort' => $sort,
                 'direction' => $direction,
             ],

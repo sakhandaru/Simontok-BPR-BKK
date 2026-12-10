@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Filter, Maximize2, Minimize2, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SimPageHeader } from '@/components/sim-page-header';
@@ -9,7 +9,6 @@ import type { Paginated } from '@/types';
 import { SimSelect } from '@/components/sim-select';
 import { SimTable } from '@/components/sim-table';
 import { SimStatusBadge, toneForStatus } from '@/components/sim-status-badge';
-import { SimPagination } from '@/components/sim-pagination';
 
 type AuditItem = {
     id: number;
@@ -38,7 +37,7 @@ export default function AuditIndex({
     actions,
     logs,
 }: {
-    filters: { search: string; module: string; action: string; date_from: string; date_to: string; entity_type: string; entity_id: string | number; sort: SortKey; direction: SortDirection };
+    filters: { search: string; module: string; action: string; date_from: string; date_to: string; sort: SortKey; direction: SortDirection };
     modules: string[];
     actions: string[];
     logs: Paginated<AuditItem>;
@@ -63,7 +62,7 @@ export default function AuditIndex({
         };
     }, [isFullscreen]);
     const resetFilters = () => {
-        const emptyFilters = { search: '', module: '', action: '', date_from: '', date_to: '', entity_type: '', entity_id: '', sort: 'created_at' as SortKey, direction: 'desc' as SortDirection };
+        const emptyFilters = { search: '', module: '', action: '', date_from: '', date_to: '', sort: 'created_at' as SortKey, direction: 'desc' as SortDirection };
         skipNextFilterRequest.current = true;
         setData(emptyFilters);
         router.get('/audit-logs', emptyFilters, { preserveState: true, preserveScroll: true, replace: true });
@@ -81,7 +80,7 @@ export default function AuditIndex({
             router.get('/audit-logs', data, { preserveState: true, preserveScroll: true, replace: true });
         }, 300);
         return () => window.clearTimeout(timeout);
-    }, [data.search, data.module, data.action, data.date_from, data.date_to, data.entity_type, data.entity_id, data.sort, data.direction]);
+    }, [data.search, data.module, data.action, data.date_from, data.date_to, data.sort, data.direction]);
 
     const sortBy = (sort: SortKey) => {
         const direction = data.sort === sort && data.direction === 'asc' ? 'desc' : 'asc';
@@ -116,12 +115,6 @@ export default function AuditIndex({
                             Layar penuh
                         </Button>}
                     />
-                )}
-                {filters.entity_type === 'Order' && filters.entity_id && (
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
-                        <span>Audit order #{filters.entity_id}</span>
-                        <Button type="button" size="sm" variant="outline" onClick={resetFilters}>Lihat semua audit</Button>
-                    </div>
                 )}
                 <div className={`${isFullscreen && !showFullscreenFilters ? 'hidden' : ''} sim-panel grid shrink-0 gap-3 p-4 md:grid-cols-[minmax(220px,1.4fr)_repeat(4,minmax(140px,1fr))_auto] md:items-end`}>
                     <div className="grid gap-2"><Label htmlFor="audit-search">Cari aktivitas</Label><div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="audit-search" className="pl-9" value={data.search} onChange={(event) => setData('search', event.target.value)} placeholder="Pelaku, deskripsi, entitas" /></div></div>
@@ -194,9 +187,6 @@ export default function AuditIndex({
                             <div className="grid gap-3 border-t border-border px-4 py-3 text-sm"><div><div className="text-xs text-muted-foreground">Objek</div><div className="mt-1 font-medium">{log.entity_name ?? 'Objek tidak tersedia'}</div><div className="text-xs text-muted-foreground">{log.entity_type_label}{log.entity_id ? ` · #${log.entity_id}` : ''}</div></div><div><div className="text-xs text-muted-foreground">Permintaan</div><div className="mt-1">{log.method ?? '-'} {log.route ?? '-'}</div></div><div><div className="text-xs text-muted-foreground">Alamat IP</div><div className="mt-1">{log.ip_address ?? '-'}</div></div>{Boolean(log.payload) && <pre className="max-h-48 overflow-auto border border-border bg-muted/20 p-3 text-xs whitespace-pre-wrap">{String(JSON.stringify(log.payload, null, 2))}</pre>}</div>
                         </details>
                     ))}
-                </div>
-                <div className="flex justify-end border-t border-border py-3">
-                    <SimPagination links={logs.links} />
                 </div>
             </div>
         </>
