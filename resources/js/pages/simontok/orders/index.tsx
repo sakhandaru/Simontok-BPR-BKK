@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowRight, FileText, Plus, ReceiptText, Save, TimerReset } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ClipboardList, FileText, Plus, ReceiptText, Save, TimerReset } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SimEmptyState } from '@/components/sim-empty-state';
 import { SimPageHeader } from '@/components/sim-page-header';
@@ -51,6 +51,7 @@ export default function OrdersIndex({
 }) {
     const { auth } = usePage<{ auth: { permissions?: string[] } }>().props;
     const canCreate = auth.permissions?.includes('orders.create') ?? false;
+    const canViewAudit = auth.permissions?.includes('audit.view') ?? false;
     const { data, setData } = useForm(filters);
     const { sortedRows: sortedOrders, sort, setSort, toggleSort } = useSimTableSort(orders.data, 'created_at', 'desc');
     const submit = () => {
@@ -182,7 +183,10 @@ export default function OrdersIndex({
                                         <td className="px-4 py-3"><SimStatusBadge label={order.payment_status} tone={toneForStatus(order.payment_status)} /></td>
                                         <td className="px-4 py-3">{order.created_at}</td>
                                         <td className="px-4 py-3 text-right">
-                                            <Button variant="ghost" size="sm" asChild><Link href={`/orders/${order.id}`}>Buka <ArrowRight className="size-4" /></Link></Button>
+                                            <div className="inline-flex items-center gap-1">
+                                                {canViewAudit && <Button variant="ghost" size="sm" asChild><Link href={`/audit-logs?entity_type=Order&entity_id=${order.id}`} aria-label={`Audit order ${order.order_no}`} title="Lihat audit order"><ClipboardList className="size-4" /></Link></Button>}
+                                                <Button variant="ghost" size="sm" asChild><Link href={`/orders/${order.id}`}>Buka <ArrowRight className="size-4" /></Link></Button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -236,7 +240,10 @@ export default function OrdersIndex({
                                     <div><div className="text-[11px] text-muted-foreground">Dokumen / agunan</div><div>{order.documents_count} file · {order.collaterals_count} agunan</div></div>
                                     <div className="text-right"><div className="text-[11px] text-muted-foreground">Handover · dibuat</div><div>{order.handovers_count} · {order.created_at}</div></div>
                                 </div>
-                                <Button variant="outline" size="sm" className="h-11 w-full" asChild><Link href={`/orders/${order.id}`}>Buka detail <ArrowRight className="size-4" /></Link></Button>
+                                <div className={`grid gap-2 ${canViewAudit ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                                    {canViewAudit && <Button variant="outline" size="sm" className="h-11" asChild><Link href={`/audit-logs?entity_type=Order&entity_id=${order.id}`}><ClipboardList className="size-4" />Audit</Link></Button>}
+                                    <Button variant="outline" size="sm" className="h-11" asChild><Link href={`/orders/${order.id}`}>Buka detail <ArrowRight className="size-4" /></Link></Button>
+                                </div>
                             </article>
                         ))}
                     </div>
