@@ -43,6 +43,26 @@ final class OrderRisk
         return self::reasons($order, $now) !== [];
     }
 
+    public static function activeSlaDueAt(Order $order): ?CarbonInterface
+    {
+        if (in_array($order->status?->value ?? $order->status, [
+            TrackAStatus::Selesai->value,
+            TrackAStatus::Dibatalkan->value,
+            TrackAStatus::DitolakNotaris->value,
+            TrackAStatus::PerluPengalihanNotaris->value,
+        ], true)) {
+            return null;
+        }
+
+        $order->loadMissing(['collaterals.jobs.progress', 'stepFees']);
+
+        return $order->collaterals
+            ->map(fn (OrderCollateral $collateral) => self::activeSlaDueAtForCollateral($order, $collateral))
+            ->filter()
+            ->sortBy(fn (CarbonInterface $dueAt) => $dueAt->getTimestamp())
+            ->first();
+    }
+
     /** @return list<string> */
     public static function reasons(Order $order, ?CarbonInterface $now = null): array
     {
@@ -91,6 +111,11 @@ final class OrderRisk
 
     private static function hasOverdueActiveWork(Order $order, OrderCollateral $collateral, CarbonInterface $now): bool
     {
+        return self::activeSlaDueAtForCollateral($order, $collateral)?->lt($now) ?? false;
+    }
+
+    private static function activeSlaDueAtForCollateral(Order $order, OrderCollateral $collateral): ?CarbonInterface
+    {
         $steps = $order->stepFees
             ->where('order_collateral_id', $collateral->id)
             ->sortBy(fn ($fee) => [$fee->sort_order, $fee->id])
@@ -100,11 +125,13 @@ final class OrderRisk
             ->values();
 
         if ($steps->isEmpty()) {
-            return false;
+            return null;
         }
 
+        $dueDates = [];
+
         foreach ($collateral->jobs as $job) {
-            if (! $job->sla_due_at || ! $job->sla_due_at->lt($now)) {
+            if (! $job->sla_due_at) {
                 continue;
             }
 
@@ -116,10 +143,12 @@ final class OrderRisk
                 ->count();
 
             if ($completed < $steps->count()) {
-                return true;
+                $dueDates[] = $job->sla_due_at;
             }
         }
 
-        return false;
+        return collect($dueDates)
+            ->sortBy(fn (CarbonInterface $dueAt) => $dueAt->getTimestamp())
+            ->first();
     }
 }

@@ -1,8 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Archive,
-    ArrowLeft,
-    ArrowRight,
     BarChart3,
     BriefcaseBusiness,
     Building2,
@@ -13,6 +11,7 @@ import {
     LayoutGrid,
     ListTodo,
     Megaphone,
+    ChevronRight,
     Menu,
     Plus,
     Scale,
@@ -30,7 +29,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { useCanGoBack } from '@/hooks/use-can-go-back';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import type { LucideIcon } from 'lucide-react';
 
@@ -42,7 +40,6 @@ type MobileMenuItem = {
 
 export function MobileBottomNav() {
     const { auth } = usePage<{ auth: { user?: { notary_id?: number | null }; permissions?: string[] } }>().props;
-    const canGoBack = useCanGoBack();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const [menuOpen, setMenuOpen] = useState(false);
 
@@ -115,26 +112,26 @@ export function MobileBottomNav() {
 
     return (
         <div className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 lg:hidden">
-            <nav className="flex h-14 w-max items-center rounded-full border border-zinc-300/80 bg-zinc-200/90 p-1.5 shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop-blur-xl supports-[backdrop-filter]:bg-zinc-200/75 dark:border-zinc-700/70 dark:bg-zinc-900/70 dark:shadow-[0_8px_30px_rgb(0_0_0/0.35)] dark:supports-[backdrop-filter]:bg-zinc-900/55" aria-label="Navigasi mobile">
+            <nav className="flex h-16 w-max items-center rounded-full border border-zinc-300/80 bg-zinc-200/90 p-1 shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop-blur-xl supports-[backdrop-filter]:bg-zinc-200/75 dark:border-zinc-700/70 dark:bg-zinc-900/70 dark:shadow-[0_8px_30px_rgb(0_0_0/0.35)] dark:supports-[backdrop-filter]:bg-zinc-900/55" aria-label="Navigasi utama">
                 <div className="flex items-center gap-0.5 rounded-full p-0.5">
-                    <Button variant="ghost" size="icon" className="size-11 rounded-full text-muted-foreground" onClick={() => window.history.back()} disabled={!canGoBack} aria-label="Halaman sebelumnya"><ArrowLeft className="size-4" /></Button>
-                    <Button variant="ghost" size="icon" className="size-11 rounded-full text-muted-foreground" onClick={() => window.history.forward()} aria-label="Halaman berikutnya"><ArrowRight className="size-4" /></Button>
                     {quickItems.map((item) => (
-                        <Link key={item.href} href={item.href} aria-label={item.label} className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-zinc-200/70 hover:text-foreground dark:hover:bg-zinc-700/70">
-                            <item.icon className="size-5" />
+                        <Link key={item.href} href={item.href} aria-current={isCurrentOrParentUrl(item.href) ? 'page' : undefined} className={`flex h-14 min-w-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[10px] leading-3 transition-colors hover:bg-zinc-200/70 hover:text-foreground dark:hover:bg-zinc-700/70 ${isCurrentOrParentUrl(item.href) ? 'bg-zinc-200 text-foreground dark:bg-zinc-700' : 'text-muted-foreground'}`}>
+                            <item.icon className="size-[18px]" aria-hidden="true" />
+                            <span>{item.label}</span>
                         </Link>
                     ))}
                     <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
                         <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="size-11 justify-center rounded-full text-muted-foreground" aria-label="Buka menu" aria-expanded={menuOpen}>
-                                <Menu className="size-5" />
+                            <Button variant="ghost" size="icon" className="flex h-14 min-w-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[10px] leading-3 text-muted-foreground" aria-label="Buka semua menu" aria-expanded={menuOpen}>
+                                <Menu className="size-[18px]" aria-hidden="true" />
+                                <span>Lainnya</span>
                             </Button>
                         </DialogTrigger>
                         <DialogContent closeClassName="top-3 right-3 size-8 border-0 bg-transparent shadow-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&_svg]:size-4" className="fixed top-auto bottom-0 left-0 max-h-[min(68dvh,38rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-0 shadow-xl duration-200 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-bottom-8 sm:left-1/2 sm:bottom-5 sm:w-[min(42rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-4">
                             <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
                                 <DialogTitle className="text-sm">Menu</DialogTitle>
                             </DialogHeader>
-                            <div className="grid min-h-0 grid-cols-3 gap-1.5 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:grid-cols-4">
+                            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
                                 {menuItems.map((item) => {
                                     const active = isCurrentOrParentUrl(item.href);
                                     return (
@@ -143,10 +140,11 @@ export function MobileBottomNav() {
                                             href={item.href}
                                             onClick={() => setMenuOpen(false)}
                                             aria-current={active ? 'page' : undefined}
-                                            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-1.5 py-2 text-center text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-foreground/20 bg-muted font-medium text-foreground' : 'border-transparent text-foreground hover:border-border hover:bg-muted/70'}`}
+                                            className={`flex min-h-11 w-full items-center gap-3 border-b px-2 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'font-medium text-foreground' : 'text-foreground hover:bg-muted/70'}`}
                                         >
                                             <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                             <span>{item.label}</span>
+                                            <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
                                         </Link>
                                     );
                                 })}

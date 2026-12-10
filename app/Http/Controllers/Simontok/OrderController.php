@@ -68,7 +68,13 @@ class OrderController extends Controller
                 ->submitted()
                 ->visibleTo($request->user())
                 ->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value)
-                ->with(['branch:id,code,name', 'notary:id,name', 'paymentRequest:id,order_id,status'])
+                ->with([
+                    'branch:id,code,name',
+                    'notary:id,name',
+                    'paymentRequest:id,order_id,status',
+                    'collaterals.jobs.progress',
+                    'stepFees',
+                ])
                 ->withCount(['collaterals', 'documents', 'handovers'])
                 ->when($filters['search'] ?? null, function ($query, string $search) {
                     $query->where(function ($query) use ($search) {
@@ -103,22 +109,33 @@ class OrderController extends Controller
                 ->latest()
                 ->paginate(15)
                 ->withQueryString()
-                ->through(fn (Order $order) => [
-                    'id' => $order->id,
-                    'order_no' => $order->order_no,
-                    'customer_name' => $order->customer_name,
-                    'no_rekening' => $order->no_rekening,
-                    'status' => $order->status->label(),
-                    'branch' => $order->branch?->name,
-                    'notary' => $order->notary?->name,
-                    'created_at' => $order->created_at?->format('d M Y'),
-                    'sent_to_notary_at' => $order->sent_to_notary_at?->format('d M Y H:i'),
-                    'risk_flag' => $order->risk_flag,
-                    'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum invoice',
-                    'collaterals_count' => $order->collaterals_count,
-                    'documents_count' => $order->documents_count,
-                    'handovers_count' => $order->handovers_count,
-                ]),
+                ->through(function (Order $order): array {
+                    $activeSlaDueAt = OrderRisk::activeSlaDueAt($order);
+
+                    return [
+                        'id' => $order->id,
+                        'order_no' => $order->order_no,
+                        'customer_name' => $order->customer_name,
+                        'no_rekening' => $order->no_rekening,
+                        'status' => $order->status->label(),
+                        'branch' => $order->branch?->name,
+                        'notary' => $order->notary?->name,
+                        'created_at' => $order->created_at?->format('d M Y'),
+                        'sent_to_notary_at' => $order->sent_to_notary_at?->format('d M Y H:i'),
+                        'risk_flag' => $order->risk_flag,
+                        'sla_due_at' => $activeSlaDueAt?->format('d M Y'),
+                        'sla_state' => match (true) {
+                            ! $activeSlaDueAt => 'none',
+                            $activeSlaDueAt->lt(now()) => 'overdue',
+                            $activeSlaDueAt->lte(now()->addDays(7)) => 'due_soon',
+                            default => 'on_track',
+                        },
+                        'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum invoice',
+                        'collaterals_count' => $order->collaterals_count,
+                        'documents_count' => $order->documents_count,
+                        'handovers_count' => $order->handovers_count,
+                    ];
+                }),
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'status' => $filters['status'] ?? '',

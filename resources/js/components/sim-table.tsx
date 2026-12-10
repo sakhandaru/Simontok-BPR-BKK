@@ -19,7 +19,7 @@ export function useSimTableSort<T extends object>(rows: T[], initialKey: keyof T
         return leftValue.localeCompare(rightValue, undefined, { numeric: true }) * (sort.direction === 'asc' ? 1 : -1);
     }), [rows, sort]);
     const toggleSort = (key: keyof T) => setSort((current) => current.key === key ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: 'asc' });
-    return { sortedRows, sort, toggleSort };
+    return { sortedRows, sort, setSort, toggleSort };
 }
 
 export function SimTable({ children, minWidth = '720px', className = '', scrollClassName = '', mobileContent, raw = false }: SimTableProps) {
