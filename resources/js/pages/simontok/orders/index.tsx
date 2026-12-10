@@ -211,7 +211,7 @@ export default function OrdersIndex({
                         {orders.data.length === 0 ? (
                             <SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} />
                         ) : sortedOrders.map((order) => (
-                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${order.risk_flag ? 'border-red-500/50 border-l-red-500/80' : `border-border ${toneBorder(order.status)}`}`}>
+                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${order.risk_flag ? 'border-red-500/50 border-l-red-500/80' : `border-foreground/20 ${toneBorder(order.status)}`}`}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="font-medium">{order.order_no}</div>
