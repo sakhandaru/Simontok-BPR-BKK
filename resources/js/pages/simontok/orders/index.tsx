@@ -211,10 +211,10 @@ export default function OrdersIndex({
                         {orders.data.length === 0 ? (
                             <SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} />
                         ) : sortedOrders.map((order) => (
-                            <article key={order.id} className={`space-y-3 rounded-md border border-l-2 bg-card p-3 ${order.risk_flag ? 'border-red-500/50 border-l-red-500/80' : `border-border ${toneBorder(order.status)}`}`}>
+                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${order.risk_flag ? 'border-red-500/50 border-l-red-500/80' : `border-border ${toneBorder(order.status)}`}`}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
-                                        <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
+                                        <div className="font-medium">{order.order_no}</div>
                                         <div className="mt-0.5 truncate text-sm text-muted-foreground">{order.customer_name}</div>
                                         <div className="text-xs text-muted-foreground">{order.no_rekening}</div>
                                     </div>
@@ -233,11 +233,8 @@ export default function OrdersIndex({
                                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                                     <div className="min-w-0"><div className="text-[11px] text-muted-foreground">Cabang / notaris</div><div className="truncate">{order.branch ?? '-'}</div><div className="truncate text-xs text-muted-foreground">{order.notary ?? '-'}</div></div>
                                     <div className="min-w-0 text-right"><div className="text-[11px] text-muted-foreground">Pembayaran</div><div className="mt-0.5"><SimStatusBadge className="ml-auto" label={order.payment_status} tone={toneForStatus(order.payment_status)} /></div></div>
-                                    <div><div className="text-[11px] text-muted-foreground">Dokumen / agunan</div><div>{order.documents_count} file · {order.collaterals_count} agunan</div></div>
-                                    <div className="text-right"><div className="text-[11px] text-muted-foreground">Handover · dibuat</div><div>{order.handovers_count} · {order.created_at}</div></div>
                                 </div>
-                                <Button variant="outline" size="sm" className="h-11 w-full" asChild><Link href={`/orders/${order.id}`}>Buka detail <ArrowRight className="size-4" /></Link></Button>
-                            </article>
+                            </Link>
                         ))}
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
