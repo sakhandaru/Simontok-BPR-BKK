@@ -47,9 +47,10 @@ function DialogOverlay({
 function DialogContent({
   className,
   closeClassName,
+  closeLabel = "Close",
   children,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { closeClassName?: string }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { closeClassName?: string; closeLabel?: string }) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -64,7 +65,7 @@ function DialogContent({
         {children}
         <DialogPrimitive.Close data-slot="dialog-close" className={cn("ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 flex size-11 items-center justify-center rounded-full border border-border bg-background/90 opacity-80 shadow-sm transition-colors hover:bg-muted hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", closeClassName)}>
           <XIcon />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPortal>
