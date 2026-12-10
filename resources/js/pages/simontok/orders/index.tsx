@@ -55,7 +55,16 @@ export default function OrdersIndex({
         router.get('/orders', data, { preserveState: true, replace: true });
     };
 
-    const go = (params: Record<string, string>) => router.get('/orders', params, { preserveState: true, replace: true });
+    const go = (params: Record<string, string>, reset = false) => {
+        if (reset) {
+            router.get('/orders', {}, { preserveState: false, replace: true });
+            return;
+        }
+
+        const nextData = { ...data, ...params };
+        setData(nextData);
+        router.get('/orders', nextData, { preserveState: true, replace: true });
+    };
 
     const chipLabels: Array<[keyof typeof filters, (value: string) => string]> = [
         ['status', (value) => `Status: ${statuses.find((item) => item.value === value)?.label ?? value}`],
@@ -74,7 +83,7 @@ export default function OrdersIndex({
         .map(([key, labelFor]) => ({
             key,
             label: labelFor(filters[key]),
-            onRemove: () => router.get('/orders', { ...filters, [key]: '' }, { preserveState: true, replace: true }),
+            onRemove: () => go({ [key]: '' }),
         }));
 
     return (
@@ -88,13 +97,13 @@ export default function OrdersIndex({
                 />
 
                 <section className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-                    <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({})} tone="info" />
+                    <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({}, true)} tone="info" />
                     <Summary label="Aktif" value={orderSummary.active} note="Masih dalam proses pengerjaan" icon={TimerReset} onClick={() => go({ active: '1' })} tone="success" />
                     <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} onClick={() => go({ risk: '1' })} tone="danger" />
                     <Summary label="Antrian invoice" value={orderSummary.invoice_queue} note="Menunggu pemeriksaan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
                 </section>
 
-                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => router.get('/orders')} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.stage, data.age, data.covernote, data.doc].filter(Boolean).length} quickFilters={[
+                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => router.get('/orders')} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.stage, data.age, data.covernote, data.handover, data.doc].filter(Boolean).length} quickFilters={[
                     { label: 'Order aktif', active: data.active === '1', onSelect: () => go({ active: '1' }) },
                     { label: 'Handover tertunda', active: data.handover === 'pending', onSelect: () => go({ handover: 'pending' }) },
                     { label: 'Risiko aktif', active: data.risk === '1', onSelect: () => go({ risk: '1' }) },
