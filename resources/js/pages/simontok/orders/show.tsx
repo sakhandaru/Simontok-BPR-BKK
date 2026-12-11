@@ -683,7 +683,7 @@ export default function OrdersShow({
                         />
                     }
                     actions={
-                        <>
+                        <div className="grid w-full grid-cols-2 items-stretch gap-2 md:flex md:w-auto md:flex-wrap [&>button]:h-auto [&>button]:min-h-11 [&>button]:justify-start [&>button]:whitespace-normal [&>button]:text-left [&>a]:h-auto [&>a]:min-h-11 [&>a]:justify-start [&>a]:whitespace-normal [&>a]:text-left">
                             <OrderActivityDrawer
                                 order={order}
                                 stepFees={stepFees}
@@ -771,7 +771,7 @@ export default function OrdersShow({
                                     Kembali
                                 </Link>
                             </Button>
-                        </>
+                        </div>
                     }
                 />
 
