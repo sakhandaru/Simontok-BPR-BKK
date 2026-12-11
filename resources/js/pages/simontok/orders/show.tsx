@@ -1783,7 +1783,7 @@ export default function OrdersShow({
                                     Belum ada dokumen.
                                 </div>
                             ) : (
-                                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-3">
                                     {order.documents
                                         .filter(
                                             (document: any) =>
@@ -1812,7 +1812,7 @@ export default function OrdersShow({
                                                     href={previewUrl}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="relative block h-44 overflow-hidden border-b border-border bg-muted/20"
+                                                    className="relative block h-28 overflow-hidden border-b border-border bg-muted/20 sm:h-44"
                                                     aria-label={`Preview ${documentName}`}
                                                 >
                                                     <iframe
@@ -1832,7 +1832,7 @@ export default function OrdersShow({
                                                         </span>
                                                     </span>
                                                 </a>
-                                                <div className="space-y-3 p-3.5">
+                                                <div className="space-y-2 p-2.5 sm:space-y-3 sm:p-3.5">
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div className="flex min-w-0 items-start gap-2.5">
                                                             <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -1858,12 +1858,12 @@ export default function OrdersShow({
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <div className="grid grid-cols-2 gap-3 text-xs">
+                                                    <div className="grid gap-1 text-xs sm:grid-cols-2 sm:gap-3">
                                                         <div>
                                                             <div className="text-muted-foreground">
                                                                 Agunan
                                                             </div>
-                                                            <div className="mt-1 text-sm">
+                                                            <div className="mt-0.5 truncate sm:mt-1 sm:text-sm">
                                                                 {document
                                                                     .collateral
                                                                     ?.job_type
@@ -1875,7 +1875,7 @@ export default function OrdersShow({
                                                             <div className="text-muted-foreground">
                                                                 Versi / ukuran
                                                             </div>
-                                                            <div className="mt-1 text-sm">
+                                                            <div className="mt-0.5 sm:mt-1 sm:text-sm">
                                                                 v
                                                                 {
                                                                     document.version
@@ -1887,7 +1887,7 @@ export default function OrdersShow({
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
+                                                    <div className="flex items-center justify-between gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground sm:gap-3 sm:pt-3">
                                                         <span className="truncate">
                                                             {document.uploader
                                                                 ?.name ??
@@ -1901,7 +1901,7 @@ export default function OrdersShow({
                                                             href={downloadUrl}
                                                             title={`Unduh ${documentName}`}
                                                             aria-label={`Unduh ${documentName}`}
-                                                            className="sim-icon-button"
+                                                            className="sim-icon-button min-h-11 min-w-11"
                                                         >
                                                             <Download className="size-4" />
                                                         </a>
