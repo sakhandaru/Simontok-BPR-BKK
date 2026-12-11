@@ -198,6 +198,23 @@ export default function OrdersShow({
     const [documentToDelete, setDocumentToDelete] = useState<PendingDocument | null>(null);
     const [submitProcessing, setSubmitProcessing] = useState(false);
     const allowNavigation = useRef(false);
+    const mobileSectionsRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const root = mobileSectionsRef.current;
+        if (!root) return;
+
+        const mobile = window.matchMedia('(max-width: 767px)');
+        const syncSections = () => {
+            root.querySelectorAll<HTMLDetailsElement>('[data-mobile-collapse]').forEach((section) => {
+                section.open = !mobile.matches;
+            });
+        };
+
+        syncSections();
+        mobile.addEventListener('change', syncSections);
+        return () => mobile.removeEventListener('change', syncSections);
+    }, []);
 
     useEffect(() => {
         if (!canEdit || (!draft.isDirty && pendingDocuments.length === 0 && !documentBusy) || submitProcessing) return;
@@ -758,7 +775,7 @@ export default function OrdersShow({
                     }
                 />
 
-                <div className="grid min-w-0 gap-4">
+                    <div ref={mobileSectionsRef} className="grid min-w-0 gap-4">
                     <main className="grid min-w-0 gap-4">
 
                 {needsOrderRevision && (
@@ -1004,7 +1021,7 @@ export default function OrdersShow({
                 <OrderTrackingHero order={order} paymentAccount={paymentAccount} />
 
                 {order.payment_request && (
-                    <details open className="sim-panel group">
+                    <details open data-mobile-collapse className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
                                 <h2 className="sim-panel-title">Pembayaran</h2>
@@ -1383,7 +1400,7 @@ export default function OrdersShow({
                     </DialogContent>
                 </Dialog>
 
-                <details open className="sim-panel group">
+                <details open data-mobile-collapse className="sim-panel group">
                     <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                         <div>
                             <div className="sim-panel-title">Agunan</div>
@@ -1521,7 +1538,7 @@ export default function OrdersShow({
                 {order.collaterals.some(
                     (item: any) => item.covernote_file_path,
                 ) && (
-                    <details open className="sim-panel group">
+                    <details open data-mobile-collapse className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
                                 <div className="sim-panel-title">
@@ -1557,7 +1574,7 @@ export default function OrdersShow({
                 )}
 
                 {order.covernote_extensions?.some((extension: any) => extension.status === 'menunggu_approval') && (
-                    <details open className="sim-panel group border-warning/40">
+                    <details open data-mobile-collapse className="sim-panel group border-warning/40">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
                                 <div className="sim-panel-title">
@@ -1668,7 +1685,7 @@ export default function OrdersShow({
                     order.document_requests?.some(
                         (item: any) => item.status === 'diminta',
                     ) && (
-                        <details open className="sim-panel group p-4">
+                        <details open data-mobile-collapse className="sim-panel group p-4">
                             <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 px-0 pt-0 [&::-webkit-details-marker]:hidden">
                                 <div>
                                     <div className="sim-panel-title">
@@ -1746,7 +1763,7 @@ export default function OrdersShow({
                 )}
 
                 {orderSentToNotary && (
-                    <details open className="sim-panel group">
+                    <details open data-mobile-collapse className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
                                 <h2 className="font-medium">Dokumen pendukung</h2>
@@ -3534,9 +3551,99 @@ function OrderTrackingHero({
     const blockers = trackerBlockers(order);
     const history = order.status_histories ?? [];
     const stages = resolveStages(trackAStages, orderStatus);
+    const activeStageIndex = stages.findIndex((stage) => stage.active);
+    const activeStage = stages[activeStageIndex];
+    const timelineItems = stages.map((stage, index) => {
+        const stageHistory = history.find((item: any) =>
+            stage.keys.includes(statusValue(item.to_status)),
+        );
+        return {
+            id: stage.label,
+            title: stage.label,
+            description: stage.active
+                ? (stageHistory?.reason ?? 'Order sedang berada di tahap ini.')
+                : stage.done
+                  ? (stageHistory?.reason ?? 'Tahap telah dilewati.')
+                  : 'Tahap berikutnya dalam alur pengajuan.',
+            timestamp: stageHistory?.created_at
+                ? formatTimelineDate(stageHistory.created_at)
+                : stage.active
+                  ? 'Sedang berjalan'
+                  : undefined,
+            icon: [FilePlus2, ShieldCheck, Scale, BadgeCheck, PackageCheck, CheckCircle2][index],
+            state:
+                stage.state === 'blocked'
+                    ? ('danger' as const)
+                    : stage.active
+                      ? ('current' as const)
+                      : stage.done
+                        ? ('complete' as const)
+                        : ('waiting' as const),
+        };
+    });
 
     return (
         <section className="sim-panel overflow-hidden">
+            <div className="md:hidden">
+                <div className="p-3">
+                    <div className="flex items-center justify-between gap-3">
+                        <SimStatusBadge
+                            label={statusLabel(orderStatus)}
+                            tone={toneForStatus(statusLabel(orderStatus))}
+                        />
+                        <span className="text-xs text-muted-foreground">
+                            Diperbarui {formatTimelineDate(history[0]?.created_at)}
+                        </span>
+                    </div>
+                    <div className="mt-3 text-xs text-muted-foreground">Tahap saat ini</div>
+                    <div className="mt-1 font-semibold">{activeStage?.label ?? statusLabel(orderStatus)}</div>
+                    <div
+                        className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        aria-label="Progres tahapan order"
+                        aria-valuemin={0}
+                        aria-valuemax={stages.length}
+                        aria-valuenow={Math.max(activeStageIndex + 1, 0)}
+                    >
+                        <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${Math.max(((activeStageIndex + 1) / stages.length) * 100, 0)}%` }}
+                        />
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                        Tahap {Math.max(activeStageIndex + 1, 0)} dari {stages.length}
+                    </div>
+                </div>
+                {blockers.length > 0 && (
+                    <div className="border-t px-3 py-2.5 text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">Perlu perhatian:</span>{' '}
+                        {blockers.join(' · ')}
+                    </div>
+                )}
+                <details className="group border-t">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                        Ringkasan order
+                        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="grid gap-3 border-t p-3 text-sm">
+                        <SummaryInfo label="Cabang" value={order.branch?.name} />
+                        <SummaryInfo label="Notaris" value={order.notary?.name} />
+                        <SummaryInfo label="Nomor rekening nasabah" value={order.no_rekening} />
+                        <SummaryInfo label="Plafon" value={money(order.plafon)} />
+                        <SummaryInfo label="Nominal pengikatan" value={money(order.nominal)} />
+                    </div>
+                </details>
+                <details className="group border-t">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                        Riwayat tahapan ({stages.length})
+                        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="border-t p-3">
+                        <SimTimeline items={timelineItems} />
+                    </div>
+                </details>
+            </div>
+            <div className="hidden md:block">
             <div className="border-b p-4 md:p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -3576,49 +3683,7 @@ function OrderTrackingHero({
                         <Clock3 className="size-4" />
                         <h3 className="font-medium">Journey pengajuan</h3>
                     </div>
-                    <SimTimeline
-                        items={stages.map((stage, index) => {
-                            const stageHistory = history.find((item: any) =>
-                                stage.keys.includes(
-                                    statusValue(item.to_status),
-                                ),
-                            );
-                            return {
-                                id: stage.label,
-                                title: stage.label,
-                                description: stage.active
-                                    ? (stageHistory?.reason ??
-                                      'Order sedang berada di tahap ini.')
-                                    : stage.done
-                                      ? (stageHistory?.reason ??
-                                        'Tahap telah dilewati.')
-                                      : 'Tahap berikutnya dalam alur pengajuan.',
-                                timestamp: stageHistory?.created_at
-                                    ? formatTimelineDate(
-                                          stageHistory.created_at,
-                                      )
-                                    : stage.active
-                                      ? 'Sedang berjalan'
-                                      : undefined,
-                                icon: [
-                                    FilePlus2,
-                                    ShieldCheck,
-                                    Scale,
-                                    BadgeCheck,
-                                    PackageCheck,
-                                    CheckCircle2,
-                                ][index],
-                                state:
-                                    stage.state === 'blocked'
-                                        ? ('danger' as const)
-                                        : stage.active
-                                          ? ('current' as const)
-                                          : stage.done
-                                            ? ('complete' as const)
-                                            : ('waiting' as const),
-                            };
-                        })}
-                    />
+                    <SimTimeline items={timelineItems} />
                 </div>
                 <div className="grid content-start gap-4 border-t border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:border-t-0 md:p-5">
                     <div>
@@ -3661,6 +3726,7 @@ function OrderTrackingHero({
                         />
                     </div>
                 </div>
+            </div>
             </div>
         </section>
     );
