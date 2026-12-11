@@ -16,6 +16,7 @@ import {
     FileCheck2,
     FilePlus2,
     FileText,
+    MoreHorizontal,
     PackageCheck,
     Pencil,
     Plus,
@@ -44,6 +45,13 @@ import { RupiahInput } from '@/components/rupiah-input';
 import { CoreAccountPicker, type CoreAccount } from '@/components/core-account-picker';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Dialog,
     DialogContent,
@@ -181,6 +189,7 @@ export default function OrdersShow({
     const [cancelOpen, setCancelOpen] = useState(false);
     const [reassignOpen, setReassignOpen] = useState(false);
     const [handoverOpen, setHandoverOpen] = useState(false);
+    const [activityOpen, setActivityOpen] = useState(false);
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
@@ -669,6 +678,18 @@ export default function OrdersShow({
         );
     };
 
+    const mobilePrimaryAction = canSubmitApproval
+        ? 'submit'
+        : canApproveOrder
+          ? 'approve'
+          : canReassignNotary
+            ? 'reassign'
+            : canCloseOrder
+              ? 'close'
+              : canEscalateCovernote
+                ? 'escalate'
+                : null;
+
     return (
         <>
             <Head title={order.order_no} />
@@ -684,15 +705,7 @@ export default function OrdersShow({
                     }
                     actions={
                         <>
-                            <OrderActivityDrawer
-                                order={order}
-                                stepFees={stepFees}
-                                canValidateProgress={canValidateProgress}
-                                onOpenFinalDocuments={(documents) => {
-                                    setProgressDocumentsPreview(documents);
-                                    setProgressDocumentPreview(documents[0] ?? null);
-                                }}
-                            />
+                            <div className="hidden flex-wrap gap-2 md:flex">
                             {canSubmitApproval && (
                                 <Button
                                     type="button"
@@ -771,6 +784,114 @@ export default function OrdersShow({
                                     Kembali
                                 </Link>
                             </Button>
+                            </div>
+                            <div className="flex w-full items-center gap-2 md:hidden">
+                                {mobilePrimaryAction === 'submit' && (
+                                    <Button
+                                        type="button"
+                                        className="min-h-11 flex-1"
+                                        onClick={submitOrderApproval}
+                                        disabled={!canSend || missingRequiredDocument || draft.processing || submitProcessing || documentBusy}
+                                    >
+                                        <Send className="size-4" />
+                                        {needsOrderRevision ? 'Kirim ulang approval' : 'Ajukan approval'}
+                                    </Button>
+                                )}
+                                {mobilePrimaryAction === 'approve' && (
+                                    <Button type="button" className="min-h-11 flex-1" onClick={approveOrder}>
+                                        <BadgeCheck className="size-4" />
+                                        Setujui & kirim ke notaris
+                                    </Button>
+                                )}
+                                {mobilePrimaryAction === 'reassign' && (
+                                    <Button type="button" className="min-h-11 flex-1" onClick={() => setReassignOpen(true)}>
+                                        <ArrowRightLeft className="size-4" />
+                                        Alihkan notaris
+                                    </Button>
+                                )}
+                                {mobilePrimaryAction === 'close' && (
+                                    <Button type="button" className="min-h-11 flex-1" onClick={closeOrder}>
+                                        <CheckCircle2 className="size-4" />
+                                        Tutup order
+                                    </Button>
+                                )}
+                                {mobilePrimaryAction === 'escalate' && (
+                                    <Button type="button" className="min-h-11 flex-1" onClick={escalateCovernote}>
+                                        <ShieldCheck className="size-4" />
+                                        Minta approval Kepala Cabang
+                                    </Button>
+                                )}
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button type="button" variant="outline" className="min-h-11 shrink-0">
+                                            <MoreHorizontal className="size-4" />
+                                            Lainnya
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-64">
+                                        <DropdownMenuItem onSelect={() => setActivityOpen(true)}>
+                                            <Clock3 />
+                                            Aktivitas order
+                                            <span className="ml-auto text-xs text-muted-foreground">
+                                                {(order.status_histories?.length ?? 0) + (order.progress?.length ?? 0)}
+                                            </span>
+                                        </DropdownMenuItem>
+                                        {canSubmitApproval && mobilePrimaryAction !== 'submit' && (
+                                            <DropdownMenuItem onSelect={submitOrderApproval} disabled={!canSend || missingRequiredDocument || draft.processing || submitProcessing || documentBusy}>
+                                                <Send /> {needsOrderRevision ? 'Kirim ulang approval' : 'Ajukan approval'}
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canApproveOrder && mobilePrimaryAction !== 'approve' && (
+                                            <DropdownMenuItem onSelect={approveOrder}>
+                                                <BadgeCheck /> Setujui & kirim ke notaris
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canReassignNotary && mobilePrimaryAction !== 'reassign' && (
+                                            <DropdownMenuItem onSelect={() => setReassignOpen(true)}>
+                                                <ArrowRightLeft /> Alihkan notaris
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canApproveOrder && (
+                                            <DropdownMenuItem onSelect={() => setRevisionOpen((value) => !value)}>
+                                                <AlertCircle /> Minta perbaikan
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canEscalateCovernote && mobilePrimaryAction !== 'escalate' && (
+                                            <DropdownMenuItem onSelect={escalateCovernote}>
+                                                <ShieldCheck /> Minta approval Kepala Cabang
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canCancelOrder && (
+                                            <DropdownMenuItem variant="destructive" onSelect={() => setCancelOpen((value) => !value)}>
+                                                <Trash2 /> Batalkan order
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canCloseOrder && mobilePrimaryAction !== 'close' && (
+                                            <DropdownMenuItem onSelect={closeOrder}>
+                                                <CheckCircle2 /> Tutup order
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem asChild>
+                                            <Link href="/orders">
+                                                <ArrowLeft /> Kembali ke daftar order
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+                            <OrderActivityDrawer
+                                order={order}
+                                stepFees={stepFees}
+                                canValidateProgress={canValidateProgress}
+                                open={activityOpen}
+                                onOpenChange={setActivityOpen}
+                                triggerClassName="hidden md:inline-flex"
+                                onOpenFinalDocuments={(documents) => {
+                                    setProgressDocumentsPreview(documents);
+                                    setProgressDocumentPreview(documents[0] ?? null);
+                                }}
+                            />
                         </>
                     }
                 />
@@ -2459,11 +2580,17 @@ function OrderActivityDrawer({
     order,
     stepFees,
     canValidateProgress,
+    open,
+    onOpenChange,
+    triggerClassName,
     onOpenFinalDocuments,
 }: {
     order: any;
     stepFees: { order_collateral_id: number; step_name: string }[];
     canValidateProgress: boolean;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    triggerClassName?: string;
     onOpenFinalDocuments: (documents: any[]) => void;
 }) {
     const [tab, setTab] = useState<'status' | 'progress'>('status');
@@ -2472,11 +2599,11 @@ function OrderActivityDrawer({
     const items = tab === 'status' ? statusHistories : progressItems;
 
     return (
-        <Sheet>
+        <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetTrigger asChild>
                 <Button
                     type="button"
-                    className="border-[var(--brand-blue)] bg-[var(--brand-blue)] text-white hover:border-[var(--brand-blue-end)] hover:bg-[var(--brand-blue-end)]"
+                    className={`border-[var(--brand-blue)] bg-[var(--brand-blue)] text-white hover:border-[var(--brand-blue-end)] hover:bg-[var(--brand-blue-end)] ${triggerClassName ?? ''}`}
                 >
                     <Clock3 className="size-4" />
                     Aktivitas order
