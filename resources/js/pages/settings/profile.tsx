@@ -1,5 +1,5 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { Link } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { LogOut } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
+import { logout } from '@/routes';
 import type { Auth } from '@/types';
 import { send } from '@/routes/verification';
+import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 
 type PageProps = {
     auth: Auth;
@@ -23,6 +25,12 @@ export default function Profile({
     status?: string;
 }) {
     const { auth } = usePage<PageProps>().props;
+    const cleanupMobileNavigation = useMobileNavigation();
+
+    const handleLogout = () => {
+        cleanupMobileNavigation();
+        router.flushAll();
+    };
 
     return (
         <>
@@ -122,6 +130,20 @@ export default function Profile({
                     )}
                 </Form>
             </div>
+
+            <section className="space-y-3 border-t pt-6">
+                <Heading
+                    variant="small"
+                    title="Keluar dari akun"
+                    description="Akhiri sesi dan keluar dari SIMONTOK pada perangkat ini."
+                />
+                <Button asChild variant="outline" data-test="logout-button">
+                    <Link href={logout()} as="button" onClick={handleLogout}>
+                        <LogOut className="mr-2 size-4" />
+                        Keluar
+                    </Link>
+                </Button>
+            </section>
 
             <DeleteUser />
         </>
