@@ -288,6 +288,7 @@ class OrderController extends Controller
             'stepFees' => fn ($query) => $query->orderBy('order_collateral_id')->orderBy('sort_order')->orderBy('id'),
             'collaterals.checklists.documentChecklist:id,name,is_active,is_required',
             'collaterals.checklists.job:id,job_type_id',
+            'collaterals.checklists.job.jobType:id,name',
             'collaterals.checklists.orderDocument:id,display_name,original_name,file_size,version,order_collateral_id,uploaded_by,created_at,mime_type',
             'collaterals.checklists.orderDocument.uploader:id,name',
             'collaterals.documents.uploader:id,name',
@@ -630,6 +631,21 @@ class OrderController extends Controller
                     'checked_by' => $request->user()->id,
                     'checked_at' => now(),
                 ]);
+                $checklistName = mb_strtolower(trim((string) $checklist->documentChecklist?->name));
+                if ($checklistName !== '') {
+                    OrderChecklist::query()
+                        ->where('order_id', $order->id)
+                        ->where('order_collateral_id', $collateral->id)
+                        ->with('documentChecklist')
+                        ->get()
+                        ->filter(fn (OrderChecklist $item): bool => mb_strtolower(trim((string) $item->documentChecklist?->name)) === $checklistName)
+                        ->each(fn (OrderChecklist $item) => $item->update([
+                            'order_document_id' => $document->id,
+                            'is_checked' => true,
+                            'checked_by' => $request->user()->id,
+                            'checked_at' => now(),
+                        ]));
+                }
             }
 
             DocumentArchiveService::archiveOrderDocument($request, $document);
@@ -1007,11 +1023,17 @@ class OrderController extends Controller
 
         $requiredDocumentIds = $this->requiredDocumentIdsForOrder($order);
         if ($requiredDocumentIds !== []) {
-            $uploadedDocumentIds = $order->documents->whereNotNull('document_checklist_id')->pluck('document_checklist_id')->map(fn ($id) => (int) $id);
-            $missingDocumentIds = collect($requiredDocumentIds)->diff($uploadedDocumentIds);
-            if ($missingDocumentIds->isNotEmpty()) {
-                $missingNames = DocumentChecklist::whereIn('id', $missingDocumentIds)->pluck('name')->implode(', ');
-                $missing[] = 'dokumen wajib: '.$missingNames;
+            $requiredNames = DocumentChecklist::whereIn('id', $requiredDocumentIds)->pluck('name')->map(fn ($name) => mb_strtolower(trim((string) $name)))->unique();
+            $uploadedNames = OrderChecklist::query()->where('order_id', $order->id)->whereNotNull('order_document_id')
+                ->with('documentChecklist:id,name')->get()->pluck('documentChecklist.name')
+                ->filter()->map(fn ($name) => mb_strtolower(trim((string) $name)))->unique();
+            $missingNames = $requiredNames->diff($uploadedNames);
+            if ($missingNames->isNotEmpty()) {
+                $missingLabels = DocumentChecklist::whereIn('id', $requiredDocumentIds)->get(['id', 'name'])
+                    ->unique(fn ($document) => mb_strtolower(trim((string) $document->name)))
+                    ->filter(fn ($document) => $missingNames->contains(mb_strtolower(trim((string) $document->name))))
+                    ->pluck('name')->implode(', ');
+                $missing[] = 'dokumen wajib: '.$missingLabels;
             }
         }
 

@@ -429,12 +429,13 @@ export default function OrdersShow({
     const effectiveRequiredDocumentIds = selectedJobTypeIds.length > 0
         ? documentChecklists.filter((document) => (document.job_type_ids ?? [document.job_type_id]).some((jobTypeId) => selectedJobTypeIds.includes(Number(jobTypeId)))).map((document) => document.id)
         : requiredDocumentIds;
-    const requiredDocumentMasters = documentChecklists.filter((document) => effectiveRequiredDocumentIds.includes(document.id));
+    const documentMasterGroups = groupDocumentMasters(documentChecklists);
+    const requiredDocumentMasters = documentMasterGroups.filter((document) => document.checklist_master_ids.some((id: number) => effectiveRequiredDocumentIds.includes(id)));
     const uploadedOrderDocumentIds = new Set<number>([
         ...(order.documents ?? []).map((document: any) => Number(document.document_checklist_id)).filter(Boolean),
         ...pendingDocumentsFor(-1).map((document) => Number(document.checklistMasterId)).filter(Boolean),
     ]);
-    const missingRequiredDocument = requiredDocumentMasters.some((document) => !uploadedOrderDocumentIds.has(document.id));
+    const missingRequiredDocument = requiredDocumentMasters.some((document) => !document.checklist_master_ids.some((id: number) => uploadedOrderDocumentIds.has(id)));
     const incompleteFields = [
         !draft.data.branch_id && 'Cabang',
         !draft.data.notary_id && 'Notaris',
@@ -2335,12 +2336,15 @@ function DraftOrderForm({
     const effectiveRequiredDocumentIds = selectedJobTypeIds.length > 0
         ? documentChecklists.filter((document) => (document.job_type_ids ?? [document.job_type_id]).some((jobTypeId) => selectedJobTypeIds.includes(Number(jobTypeId)))).map((document) => document.id)
         : requiredDocumentIds;
-    const requiredDocuments = documentChecklists.filter((document) => effectiveRequiredDocumentIds.includes(document.id));
-    const addonDocuments = documentChecklists.filter((document) => !effectiveRequiredDocumentIds.includes(document.id));
-    const documentFilesFor = (documentId: number) => [
-        ...savedOrderDocuments.filter((document: any) => Number(document.document_checklist_id) === documentId).map((document: any) => ({ ...document, pending: false })),
-        ...pendingOrderDocuments.filter((document) => Number(document.checklistMasterId) === documentId).map((document) => ({ id: document.id, display_name: document.displayName, original_name: document.originalName, pending: true, source: document })),
-    ];
+    const requiredDocuments = documentMasterGroups.filter((document) => document.checklist_master_ids.some((id: number) => effectiveRequiredDocumentIds.includes(id)));
+    const addonDocuments = documentMasterGroups.filter((document) => !document.checklist_master_ids.some((id: number) => effectiveRequiredDocumentIds.includes(id)));
+    const documentFilesFor = (documentId: number) => {
+        const masterIds = documentMasterGroups.find((group) => group.id === documentId)?.checklist_master_ids ?? [documentId];
+        return [
+            ...savedOrderDocuments.filter((document: any) => masterIds.includes(Number(document.document_checklist_id))).map((document: any) => ({ ...document, pending: false })),
+            ...pendingOrderDocuments.filter((document) => masterIds.includes(Number(document.checklistMasterId))).map((document) => ({ id: document.id, display_name: document.displayName, original_name: document.originalName, pending: true, source: document })),
+        ];
+    };
     const untypedOrderDocuments = [
         ...savedOrderDocuments.filter((document: any) => !document.document_checklist_id).map((document: any) => ({ ...document, pending: false })),
         ...pendingOrderDocuments.filter((document) => !document.checklistMasterId).map((document) => ({ id: document.id, display_name: document.displayName, original_name: document.originalName, pending: true, source: document })),
@@ -2380,17 +2384,18 @@ function DraftOrderForm({
             .filter((document: any) => (document.document_type?.value ?? document.document_type) === 'lainnya')
             .map((document: any) => ({ ...document, pending: false })),
     ];
-    const activeChecklistItems = activeSourceCollateral?.checklists?.length
+    const activeChecklistSource = activeSourceCollateral?.checklists?.length
         ? activeSourceCollateral.checklists.filter((item: any) => item.document_checklist?.is_active !== false)
-        : documentChecklists.flatMap((checklist) => checklist.job_type_id
+        : documentChecklists.flatMap((checklist) => checklist.job_type_id || checklist.job_type_ids?.length
             ? activeCollateral?.jobs
                 .map((job: CollateralJobDraft, jobIndex: number) => ({ job, jobIndex }))
-                .filter(({ job }: { job: CollateralJobDraft; jobIndex: number }) => Number(job.job_type_id) === checklist.job_type_id)
+                .filter(({ job }: { job: CollateralJobDraft; jobIndex: number }) => (checklist.job_type_ids ?? [checklist.job_type_id]).includes(Number(job.job_type_id)))
                 .map(({ job, jobIndex }: { job: CollateralJobDraft; jobIndex: number }) => ({
                     id: `draft-${checklist.id}-${jobIndex}`,
                     document_checklist: checklist,
                     draft_job_type_id: checklist.job_type_id,
                     draft_job_index: jobIndex,
+                    job,
                     order_document: null,
                 })) ?? []
             : [{
@@ -2399,6 +2404,7 @@ function DraftOrderForm({
                 draft_job_type_id: null,
                 order_document: null,
             }]);
+    const activeChecklistItems = groupChecklistItems(activeChecklistSource);
     const checklistJobTypeId = (item: any) => item.job?.job_type_id ?? item.draft_job_type_id ?? item.document_checklist?.job_type_id ?? null;
     return (
         <div className="sim-panel overflow-hidden">
@@ -2819,7 +2825,7 @@ function DraftOrderForm({
                                                     <div key={item.id} className="grid min-w-0 gap-2 rounded-md border p-3 text-sm">
                                                         <div className="flex items-start gap-2">
                                                             <span className={document ? 'mt-0.5 flex size-5 items-center justify-center rounded border border-green-500 bg-green-500 text-xs text-white' : 'mt-0.5 flex size-5 items-center justify-center rounded border border-input text-xs text-muted-foreground'}>{document ? '✓' : ''}</span>
-                                                            <span className="font-medium">{item.document_checklist?.name}</span>
+                                                            <div><span className="font-medium">{item.document_checklist?.name}</span>{item.applicable_job_names?.length > 1 && <div className="mt-0.5 text-xs text-muted-foreground">Dipakai untuk: {item.applicable_job_names.join(', ')}</div>}</div>
                                                         </div>
                                                         {pending ? (
                                                             <TemporaryDocumentDetails
@@ -3772,6 +3778,48 @@ function isRequiredChecklist(order: any, checklist: any): boolean {
         checklist.is_required === true ||
         spouseRequired
     );
+}
+
+function groupChecklistItems(items: any[]) {
+    const groups = new Map<string, any[]>();
+    for (const item of items) {
+        const name = String(item.document_checklist?.name ?? '').trim();
+        const key = name.toLocaleLowerCase('id-ID');
+        if (!key) continue;
+        groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+
+    return [...groups.entries()].map(([key, group]) => {
+        const representative = group.find((item) => item.order_document) ?? group[0];
+        const jobNames = [...new Set(group.map((item) => item.job?.job_type?.name ?? item.job?.name).filter(Boolean))];
+        return {
+            ...representative,
+            id: `shared-${key}`,
+            is_required: group.some((item) => item.is_required),
+            order_document: group.find((item) => item.order_document)?.order_document ?? null,
+            checklist_master_ids: [...new Set(group.map((item) => Number(item.document_checklist?.id)).filter(Boolean))],
+            applicable_job_names: jobNames,
+        };
+    });
+}
+
+function groupDocumentMasters(documents: any[]) {
+    const groups = new Map<string, any[]>();
+    for (const document of documents) {
+        const key = String(document.name ?? '').trim().toLocaleLowerCase('id-ID');
+        if (!key) continue;
+        groups.set(key, [...(groups.get(key) ?? []), document]);
+    }
+
+    return [...groups.entries()].map(([key, group]) => ({
+        ...group[0],
+        id: group[0].id,
+        checklist_master_ids: [...new Set(group.map((document) => Number(document.id)).filter(Boolean))],
+        job_type_ids: [...new Set(group.flatMap((document) => document.job_type_ids ?? [document.job_type_id]).map(Number).filter(Boolean))],
+        required_job_type_ids: [...new Set(group.flatMap((document) => document.required_job_type_ids ?? []).map(Number).filter(Boolean))],
+        job_type_names: [...new Set(group.flatMap((document) => document.job_type_names ?? []).filter(Boolean))],
+        group_key: key,
+    }));
 }
 
 OrdersShow.layout = {
