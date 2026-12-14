@@ -1585,7 +1585,7 @@ function NotaryActivityDrawer({
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
                                             <div className="mt-1 break-words text-xs text-muted-foreground">{item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}</div>
                                             {item.catatan && <p className="mt-1 break-words text-xs text-muted-foreground">{item.catatan}</p>}
-                                            {item.kendala && <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-400"><span className="font-medium">Kendala:</span> {item.kendala}</p>}
+                                            {item.kendala && <p className="mt-1 whitespace-pre-line break-words text-xs text-amber-700 dark:text-amber-400"><span className="font-medium">Kendala:</span> {item.kendala}</p>}
                                             <p className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</p>
                                             {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             <div className="mt-2 flex flex-wrap gap-2">

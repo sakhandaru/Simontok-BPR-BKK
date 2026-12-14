@@ -868,9 +868,18 @@ class NotaryPortalController extends Controller
 
         DB::transaction(function () use ($request, $order, $data, $evidencePath, $collateral, $job, $finalDocuments, $isFinalStep) {
             $existingFinalProgress = $job->progress()->where('status', $data['status'])->latest('id')->first();
+            $newKendala = trim((string) ($data['kendala'] ?? ''));
+            $kendalaHistory = trim((string) ($existingFinalProgress?->kendala ?? ''));
+            if ($newKendala !== '') {
+                $kendalaEntry = now()->format('d/m/Y H:i').' — '.$newKendala;
+                $kendalaHistory = $kendalaHistory !== ''
+                    ? $kendalaHistory."\n".$kendalaEntry
+                    : $kendalaEntry;
+            }
             $progressData = [
                 ...collect($data)->except(['evidence', 'final_documents'])->all(),
                 'catatan' => $data['catatan'] ?? '',
+                'kendala' => $kendalaHistory !== '' ? $kendalaHistory : null,
                 'order_collateral_id' => $collateral->id,
                 'order_collateral_job_id' => $job->id,
                 'completed_at' => now(),
