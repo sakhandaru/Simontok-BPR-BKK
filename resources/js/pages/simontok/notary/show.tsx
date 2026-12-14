@@ -268,7 +268,7 @@ export default function NotaryOrdersShow({
     return (
         <>
             <Head title={`Portal ${order.order_no}`} />
-            <div className={`flex h-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6 ${canAddProgress ? 'pb-20 md:pb-20 lg:pb-6' : ''}`}>
+            <div className="flex h-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
                 {covernoteApprovalPending && (
                     <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
                         <div className="flex items-start gap-3">
@@ -1114,7 +1114,7 @@ export default function NotaryOrdersShow({
                                 Simpan progres
                             </Button>
                         </div>
-                        <div className="fixed inset-x-0 bottom-24 z-40 border-t bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
+                        <div className="sticky bottom-24 z-20 -mx-4 mt-2 border-t bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
                             <Button className="min-h-12 w-full" disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
