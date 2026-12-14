@@ -261,11 +261,14 @@ export default function NotaryOrdersShow({
             },
         });
     };
+    const supportingDocuments = order.documents.filter(
+        (document: any) => document.document_type !== 'final',
+    );
 
     return (
         <>
             <Head title={`Portal ${order.order_no}`} />
-            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className={`flex h-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6 ${canAddProgress ? 'pb-20 md:pb-20 lg:pb-6' : ''}`}>
                 {covernoteApprovalPending && (
                     <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
                         <div className="flex items-start gap-3">
@@ -282,7 +285,7 @@ export default function NotaryOrdersShow({
                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-2xl font-semibold">
+                            <h1 className="text-xl font-semibold md:text-2xl">
                                 {order.order_no}
                             </h1>
                             <SimStatusBadge
@@ -294,7 +297,7 @@ export default function NotaryOrdersShow({
                             {order.customer_name} - {order.no_rekening}
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
                         <NotaryActivityDrawer
                             order={order}
                             canValidateProgress={canValidateProgress}
@@ -304,7 +307,7 @@ export default function NotaryOrdersShow({
                         <Button
                             variant="outline"
                             asChild
-                            className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]"
+                            className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] md:w-auto"
                         >
                             <Link href="/notary/orders">
                                 <ArrowLeft className="size-4" />
@@ -314,16 +317,18 @@ export default function NotaryOrdersShow({
                     </div>
                 </div>
 
-                <section className="sim-panel grid gap-4 p-4 md:grid-cols-3">
+                <section className="sim-panel grid grid-cols-2 gap-3 p-3 md:grid-cols-3 md:gap-4 md:p-4">
                     <Info
                         label="Cabang"
                         value={`${order.branch?.code ?? ''} ${order.branch?.name ?? ''}`}
                     />
                     <Info label="Plafon" value={money(order.plafon)} />
-                    <Info
-                        label="Tanggal mulai SLA"
-                        value={dateOnly(order.tgl_masuk_notaris) || 'Menunggu persetujuan covernote'}
-                    />
+                    <div className="col-span-2 md:col-span-1">
+                        <Info
+                            label="Tanggal mulai SLA"
+                            value={dateOnly(order.tgl_masuk_notaris) || 'Menunggu persetujuan covernote'}
+                        />
+                    </div>
                 </section>
 
                 <section className="sim-panel overflow-hidden">
@@ -1089,22 +1094,28 @@ export default function NotaryOrdersShow({
                                 </div>
                             )}
                         </div>
-                        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="grid w-full gap-2 sm:w-auto sm:flex sm:flex-wrap">
+                        <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="grid w-full gap-2 lg:w-auto lg:flex lg:flex-wrap">
                                 {canViewDocuments && canRequestAdditionalDocuments && (
-                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] sm:w-auto" onClick={() => setDocumentRequestOpen(true)}>
+                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] lg:w-auto" onClick={() => setDocumentRequestOpen(true)}>
                                         <FileText className="size-4" />
                                         Minta dokumen tambahan
                                     </Button>
                                 )}
                                 {canViewDocuments && canExtendCovernote && (
-                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] sm:w-auto" onClick={() => setCovernoteOpen(true)}>
+                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] lg:w-auto" onClick={() => setCovernoteOpen(true)}>
                                         <Save className="size-4" />
                                         Perpanjang covernote
                                     </Button>
                                 )}
                             </div>
-                            <Button className="w-full sm:w-auto" disabled={progress.processing}>
+                            <Button className="hidden w-full lg:inline-flex lg:w-auto" disabled={progress.processing}>
+                                <Save className="size-4" />
+                                Simpan progres
+                            </Button>
+                        </div>
+                        <div className="fixed inset-x-0 bottom-24 z-40 border-t bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
+                            <Button className="min-h-12 w-full" disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
                             </Button>
@@ -1126,22 +1137,43 @@ export default function NotaryOrdersShow({
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="p-3 md:p-4">
-                            {order.documents.filter(
-                                (document: any) =>
-                                    document.document_type !== 'final',
-                            ).length === 0 ? (
+                            {supportingDocuments.length === 0 ? (
                                 <div className="px-1 py-8 text-center text-sm text-muted-foreground">
                                     Belum ada dokumen.
                                 </div>
                             ) : (
-                                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                                    {order.documents
-                                        .filter(
-                                            (document: any) =>
-                                                document.document_type !==
-                                                'final',
-                                        )
-                                        .map((document: any) => {
+                                <>
+                                    <div className="space-y-2 md:hidden">
+                                        {supportingDocuments.map((document: any) => {
+                                            const documentName =
+                                                document.display_name ||
+                                                checklistNameForDocument(order, document.id) ||
+                                                documentTypeLabel(document.document_type);
+                                            const previewUrl = `/notary/orders/${order.id}/documents/${document.id}/preview`;
+                                            const downloadUrl = `/notary/orders/${order.id}/documents/${document.id}/download`;
+
+                                            return (
+                                                <article key={`mobile-${document.id}`} className="flex min-w-0 items-center gap-3 rounded-md border p-3">
+                                                    <FileText className="size-5 shrink-0 text-muted-foreground" />
+                                                    <div className="min-w-0 flex-1">
+                                                        <h3 className="break-words text-sm font-medium">{documentName}</h3>
+                                                        <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                                                            {document.collateral?.job_type?.name ?? 'Agunan'} · v{document.version} · {formatBytes(document.file_size)}
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-muted-foreground">{formatTimelineDate(document.created_at)}</p>
+                                                    </div>
+                                                    <a href={previewUrl} target="_blank" rel="noreferrer" className="sim-icon-button size-11 shrink-0" aria-label={`Lihat ${documentName}`} title={`Lihat ${documentName}`}>
+                                                        <Eye className="size-4" />
+                                                    </a>
+                                                    <a href={downloadUrl} className="sim-icon-button size-11 shrink-0" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
+                                                        <Download className="size-4" />
+                                                    </a>
+                                                </article>
+                                            );
+                                        })}
+                                    </div>
+                                    <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-3">
+                                    {supportingDocuments.map((document: any) => {
                                         const documentName =
                                             document.display_name ||
                                             checklistNameForDocument(
@@ -1262,6 +1294,7 @@ export default function NotaryOrdersShow({
                                         );
                                         })}
                                 </div>
+                                </>
                             )}
                         </div>
                     </details>
