@@ -1114,7 +1114,7 @@ export default function NotaryOrdersShow({
                                 Simpan progres
                             </Button>
                         </div>
-                        <div className="sticky bottom-24 z-20 -mx-4 mt-2 border-t bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
+                        <div className="sticky bottom-24 z-20 -mx-4 mt-2 border-t bg-background p-3 lg:hidden">
                             <Button className="min-h-12 w-full" disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
