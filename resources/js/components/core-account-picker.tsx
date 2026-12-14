@@ -56,14 +56,18 @@ export function CoreAccountPicker({ selected, initialQuery = '', disabled = fals
                     signal: controller.signal,
                     headers: { Accept: 'application/json' },
                 });
-                if (!response.ok) throw new Error('Pencarian gagal. Coba lagi.');
+                if (!response.ok) {
+                    if (response.status === 401) throw new Error('Sesi data rekening berakhir. Keluar lalu masuk kembali.');
+                    if (response.status === 403) throw new Error('Akun Anda tidak memiliki akses ke data rekening.');
+                    throw new Error('Data rekening belum dapat dimuat. Coba lagi.');
+                }
                 const payload = await response.json() as { data: Candidate[] };
                 if (!controller.signal.aborted) {
                     setResults(payload.data);
                     setSearched(true);
                 }
-            } catch {
-                if (!controller.signal.aborted) setMessage('Data rekening belum dapat dimuat. Coba lagi.');
+            } catch (error) {
+                if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Data rekening belum dapat dimuat. Coba lagi.');
             } finally {
                 if (!controller.signal.aborted) setLoading(false);
             }
@@ -83,7 +87,11 @@ export function CoreAccountPicker({ selected, initialQuery = '', disabled = fals
                 signal: controller.signal,
                 headers: { Accept: 'application/json' },
             });
-            if (!response.ok) throw new Error('Detail rekening gagal dimuat.');
+            if (!response.ok) {
+                if (response.status === 401) throw new Error('Sesi data rekening berakhir. Keluar lalu masuk kembali.');
+                if (response.status === 403) throw new Error('Akun Anda tidak memiliki akses ke data rekening.');
+                throw new Error('Detail rekening gagal dimuat. Coba lagi.');
+            }
             const payload = await response.json() as { data: CoreAccount };
             if (controller.signal.aborted) return;
             onSelect(payload.data);
@@ -136,6 +144,6 @@ export function CoreAccountPicker({ selected, initialQuery = '', disabled = fals
             {selected && <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setEditing(false)} disabled={choosing}>Batal ganti rekening</Button>}
         </div>}
         {(message || error) && <p role="alert" className="mt-2 text-sm text-destructive">{message || error}</p>}
-        {message && editing && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setRetry((value) => value + 1)}>Coba lagi</Button>}
+        {message && editing && !message.startsWith('Sesi data rekening berakhir') && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setRetry((value) => value + 1)}>Coba lagi</Button>}
     </div>;
 }
