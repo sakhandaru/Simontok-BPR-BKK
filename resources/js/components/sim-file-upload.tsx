@@ -64,6 +64,7 @@ export function SimFileUpload({
     description,
     maxSizeMb = 10,
     enableScan = true,
+    className,
 }: {
     value?: File | null;
     onChange: (file: File | null) => void;
@@ -72,6 +73,7 @@ export function SimFileUpload({
     description?: string;
     maxSizeMb?: number;
     enableScan?: boolean;
+    className?: string;
 }) {
     const id = useId();
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -472,7 +474,8 @@ export function SimFileUpload({
         <>
             <div
                 className={cn(
-                    'max-w-full min-w-0 overflow-hidden rounded-md border border-dashed border-input bg-muted/20 transition-colors hover:border-ring hover:bg-accent/40',
+                    'w-full max-w-full min-w-0 overflow-hidden rounded-md border border-dashed border-input bg-muted/20 transition-colors hover:border-ring hover:bg-accent/40',
+                    className,
                     value && 'border-primary/50 bg-primary/5',
                 )}
             >

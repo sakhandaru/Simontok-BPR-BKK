@@ -987,16 +987,15 @@ export default function NotaryOrdersShow({
                                 </div>
                                 <div className="grid content-start gap-2">
                                     <Label>Bukti pendukung (opsional)</Label>
-                                    <div className="flex min-h-32 items-center">
-                                        <SimFileUpload
-                                            value={progress.data.evidence}
-                                            accept="application/pdf,image/*"
-                                            onChange={(file) =>
-                                                progress.setData('evidence', file)
-                                            }
-                                            label="Pilih bukti progres"
-                                        />
-                                    </div>
+                                    <SimFileUpload
+                                        className="flex min-h-32 flex-col justify-center"
+                                        value={progress.data.evidence}
+                                        accept="application/pdf,image/*"
+                                        onChange={(file) =>
+                                            progress.setData('evidence', file)
+                                        }
+                                        label="Pilih bukti progres"
+                                    />
                                 </div>
                             </div>
                             {isFinalProgressStep && (
