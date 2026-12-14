@@ -15,6 +15,7 @@ class OrderProgress extends Model
         'order_collateral_job_id',
         'status',
         'catatan',
+        'kendala',
         'completed_at',
         'evidence_path',
         'created_by',

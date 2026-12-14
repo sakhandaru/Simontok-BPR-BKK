@@ -106,6 +106,7 @@ export default function NotaryOrdersShow({
         order_collateral_job_id: String(order.collaterals[0]?.jobs?.[0]?.id ?? ''),
         status: '',
         catatan: '',
+        kendala: '',
         evidence: null as File | null,
         final_documents: [] as File[],
     });
@@ -202,6 +203,7 @@ export default function NotaryOrdersShow({
                     'status',
                     'order_collateral_job_id',
                     'catatan',
+                    'kendala',
                     'evidence',
                     'final_documents',
                 ),
@@ -971,6 +973,18 @@ export default function NotaryOrdersShow({
                                 <InputError message={progress.errors.catatan} />
                             </div>
                             <div className="grid gap-2 md:col-span-2">
+                                <Label>Kendala (opsional)</Label>
+                                <textarea
+                                    className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
+                                    value={progress.data.kendala}
+                                    placeholder="Tuliskan kendala yang menghambat pekerjaan"
+                                    onChange={(e) =>
+                                        progress.setData('kendala', e.target.value)
+                                    }
+                                />
+                                <InputError message={progress.errors.kendala} />
+                            </div>
+                            <div className="grid gap-2 md:col-span-2">
                                 <Label>Bukti pendukung (opsional)</Label>
                                 <SimFileUpload
                                     value={progress.data.evidence}
@@ -1571,6 +1585,7 @@ function NotaryActivityDrawer({
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
                                             <div className="mt-1 break-words text-xs text-muted-foreground">{item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}</div>
                                             {item.catatan && <p className="mt-1 break-words text-xs text-muted-foreground">{item.catatan}</p>}
+                                            {item.kendala && <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-400"><span className="font-medium">Kendala:</span> {item.kendala}</p>}
                                             <p className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</p>
                                             {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             <div className="mt-2 flex flex-wrap gap-2">
