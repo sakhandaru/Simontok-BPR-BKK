@@ -1156,23 +1156,33 @@ export default function NotaryOrdersShow({
                                                 <article key={`mobile-${document.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card">
                                                     <a href={previewUrl} target="_blank" rel="noreferrer" className="relative block h-28 overflow-hidden border-b bg-muted/20" aria-label={`Buka preview ${documentName}`}>
                                                         <iframe src={previewUrl} title={`Preview ${documentName}`} className="pointer-events-none h-full w-full bg-white" />
-                                                        <span className="absolute inset-x-0 bottom-0 bg-background/90 px-2 py-1 text-center text-[11px] font-medium">Lihat preview</span>
+                                                        <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-background/90 px-2 py-1.5 text-[11px] font-medium">
+                                                            <Eye className="size-3.5 shrink-0" />
+                                                            <span className="truncate">Buka preview</span>
+                                                        </span>
                                                     </a>
-                                                    <div className="flex flex-1 flex-col justify-between gap-3 p-2.5">
-                                                        <div className="min-w-0">
-                                                            <div className="flex items-start gap-1.5">
-                                                                <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                                                                <h3 className="line-clamp-2 break-words text-xs font-medium">{documentName}</h3>
+                                                    <div className="space-y-2 p-2.5">
+                                                        <div className="flex min-w-0 items-start gap-2">
+                                                            <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                                                            <div className="min-w-0">
+                                                                <h3 className="truncate text-xs font-medium" title={documentName}>{documentName}</h3>
+                                                                <p className="mt-0.5 text-[11px] text-muted-foreground">{document.document_type === 'lainnya' ? 'Dokumen susulan' : documentTypeLabel(document.document_type)}</p>
                                                             </div>
-                                                            <p className="mt-1.5 break-words text-[11px] text-muted-foreground">{document.collateral?.job_type?.name ?? 'Agunan'}</p>
-                                                            <p className="mt-0.5 text-[11px] text-muted-foreground">v{document.version} · {formatBytes(document.file_size)}</p>
                                                         </div>
-                                                        <div className="grid grid-cols-2 gap-1.5 border-t pt-2">
-                                                            <a href={previewUrl} target="_blank" rel="noreferrer" className="flex min-h-10 items-center justify-center gap-1 rounded-md border text-xs font-medium" aria-label={`Lihat ${documentName}`}>
-                                                                <Eye className="size-3.5" /> Lihat
-                                                            </a>
-                                                            <a href={downloadUrl} className="flex min-h-10 items-center justify-center gap-1 rounded-md border text-xs font-medium" aria-label={`Unduh ${documentName}`}>
-                                                                <Download className="size-3.5" /> Unduh
+                                                        <div className="grid gap-1 text-[11px]">
+                                                            <div>
+                                                                <div className="text-muted-foreground">Agunan</div>
+                                                                <div className="mt-0.5 truncate">{document.collateral?.job_type?.name ?? '-'}</div>
+                                                            </div>
+                                                            <div>
+                                                                <div className="text-muted-foreground">Versi / ukuran</div>
+                                                                <div className="mt-0.5">v{document.version} · {formatBytes(document.file_size)}</div>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between gap-1.5 border-t pt-2 text-[11px] text-muted-foreground">
+                                                            <span className="truncate">{document.uploader?.name ?? 'Notaris'} · {formatTimelineDate(document.created_at)}</span>
+                                                            <a href={downloadUrl} className="sim-icon-button min-h-11 min-w-11" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
+                                                                <Download className="size-4" />
                                                             </a>
                                                         </div>
                                                     </div>
