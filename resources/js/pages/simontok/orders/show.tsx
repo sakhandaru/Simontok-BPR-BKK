@@ -2320,6 +2320,7 @@ function DraftOrderForm({
     const effectiveRequiredDocumentIds = selectedJobTypeIds.length > 0
         ? documentChecklists.filter((document) => (document.job_type_ids ?? [document.job_type_id]).some((jobTypeId) => selectedJobTypeIds.includes(Number(jobTypeId)))).map((document) => document.id)
         : requiredDocumentIds;
+    const documentMasterGroups = groupDocumentMasters(documentChecklists);
     const requiredDocuments = documentMasterGroups.filter((document) => document.checklist_master_ids.some((id: number) => effectiveRequiredDocumentIds.includes(id)));
     const addonDocuments = documentMasterGroups.filter((document) => !document.checklist_master_ids.some((id: number) => effectiveRequiredDocumentIds.includes(id)));
     const documentFilesFor = (documentId: number) => {
