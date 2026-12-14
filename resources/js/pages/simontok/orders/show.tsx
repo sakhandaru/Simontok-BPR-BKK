@@ -174,7 +174,6 @@ export default function OrdersShow({
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
-    const covernoteRevision = useForm({ reason: '' });
     const [progressDocumentsPreview, setProgressDocumentsPreview] = useState<
         any[] | null
     >(null);
@@ -356,13 +355,6 @@ export default function OrdersShow({
             {},
             { preserveScroll: true },
         );
-    const requestCovernoteRevision = (event: FormEvent) => {
-        event.preventDefault();
-        covernoteRevision.post(`/orders/${order.id}/covernote/revision`, {
-            preserveScroll: true,
-            onSuccess: () => covernoteRevision.reset(),
-        });
-    };
     const approveCovernoteExtension = (extensionId: number) =>
         router.post(
             `/orders/${order.id}/covernote-extensions/${extensionId}/approve`,
@@ -845,49 +837,23 @@ export default function OrdersShow({
                 )}
 
                 {canApproveCovernote && (
-                    <form
-                        onSubmit={requestCovernoteRevision}
-                        className="sim-panel p-4"
-                    >
-                        <div className="font-medium">
-                            Biaya & covernote menunggu approval
+                    <div className="sim-panel flex flex-wrap items-center justify-between gap-4 p-4">
+                        <div>
+                            <div className="font-medium">Biaya menunggu persetujuan</div>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Setelah biaya disetujui, covernote order otomatis disetujui.
+                            </p>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Setujui total biaya dan covernote, atau kembalikan keduanya dengan satu alasan perbaikan.
-                        </p>
-                        <textarea
-                            className="sim-input mt-4 min-h-24 w-full py-2"
-                            value={covernoteRevision.data.reason}
-                            onChange={(event) =>
-                                covernoteRevision.setData(
-                                    'reason',
-                                    event.target.value,
-                                )
-                            }
-                            placeholder="Contoh: nominal langkah kedua belum sesuai dan nomor covernote perlu diperbaiki."
-                        />
-                        <InputError message={covernoteRevision.errors.reason} />
-                        <div className="mt-4 flex flex-wrap justify-end gap-2">
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                disabled={
-                                    covernoteRevision.processing ||
-                                    !covernoteRevision.data.reason.trim()
-                                }
-                            >
-                                <AlertCircle className="size-4" />
-                                Kembalikan biaya & covernote
-                            </Button>
+                        <div className="flex justify-end">
                             <Button
                                 type="button"
                                 onClick={approveCovernote}
                             >
                                 <BadgeCheck className="size-4" />
-                                Setujui biaya & covernote
+                                Setujui biaya
                             </Button>
                         </div>
-                    </form>
+                    </div>
                 )}
 
                 {canCancelOrder && cancelOpen && (
