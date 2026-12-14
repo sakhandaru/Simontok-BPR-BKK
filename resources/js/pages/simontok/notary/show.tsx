@@ -957,43 +957,47 @@ export default function NotaryOrdersShow({
                                 )}
                                 <InputError message={progress.errors.status} />
                             </fieldset>
-                            <div className="grid gap-2 md:col-span-2">
-                                <Label>Catatan progres (opsional)</Label>
-                                <textarea
-                                    className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
-                                    value={progress.data.catatan}
-                                    placeholder="Tambahkan keterangan jika diperlukan"
-                                    onChange={(e) =>
-                                        progress.setData(
-                                            'catatan',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                                <InputError message={progress.errors.catatan} />
-                            </div>
-                            <div className="grid gap-2 md:col-span-2">
-                                <Label>Kendala (opsional)</Label>
-                                <textarea
-                                    className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm"
-                                    value={progress.data.kendala}
-                                    placeholder="Tuliskan kendala yang menghambat pekerjaan"
-                                    onChange={(e) =>
-                                        progress.setData('kendala', e.target.value)
-                                    }
-                                />
-                                <InputError message={progress.errors.kendala} />
-                            </div>
-                            <div className="grid gap-2 md:col-span-2">
-                                <Label>Bukti pendukung (opsional)</Label>
-                                <SimFileUpload
-                                    value={progress.data.evidence}
-                                    accept="application/pdf,image/*"
-                                    onChange={(file) =>
-                                        progress.setData('evidence', file)
-                                    }
-                                    label="Pilih bukti progres"
-                                />
+                            <div className="grid gap-4 md:col-span-2 lg:grid-cols-3">
+                                <div className="grid content-start gap-2">
+                                    <Label>Catatan progres (opsional)</Label>
+                                    <textarea
+                                        className="min-h-32 rounded-md border bg-background px-3 py-2 text-sm"
+                                        value={progress.data.catatan}
+                                        placeholder="Tambahkan keterangan jika diperlukan"
+                                        onChange={(e) =>
+                                            progress.setData(
+                                                'catatan',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError message={progress.errors.catatan} />
+                                </div>
+                                <div className="grid content-start gap-2">
+                                    <Label>Kendala (opsional)</Label>
+                                    <textarea
+                                        className="min-h-32 rounded-md border bg-background px-3 py-2 text-sm"
+                                        value={progress.data.kendala}
+                                        placeholder="Tuliskan kendala yang menghambat pekerjaan"
+                                        onChange={(e) =>
+                                            progress.setData('kendala', e.target.value)
+                                        }
+                                    />
+                                    <InputError message={progress.errors.kendala} />
+                                </div>
+                                <div className="grid content-start gap-2">
+                                    <Label>Bukti pendukung (opsional)</Label>
+                                    <div className="flex min-h-32 items-center">
+                                        <SimFileUpload
+                                            value={progress.data.evidence}
+                                            accept="application/pdf,image/*"
+                                            onChange={(file) =>
+                                                progress.setData('evidence', file)
+                                            }
+                                            label="Pilih bukti progres"
+                                        />
+                                    </div>
+                                </div>
                             </div>
                             {isFinalProgressStep && (
                                 <div className="grid gap-2 md:col-span-2">
