@@ -948,6 +948,14 @@ export default function NotaryOrdersShow({
                                                         <span className="block truncate text-sm font-medium" title={`${index + 1}. ${step}`}>{index + 1}. {step}</span>
                                                         <span className={`block truncate text-xs ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} title={stateLabel}>{stateLabel}</span>
                                                     </span>
+                                                    {isCompleted && (
+                                                        <span
+                                                            className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                                            aria-label="Langkah sudah selesai"
+                                                        >
+                                                            <Check className="size-3.5" />
+                                                        </span>
+                                                    )}
                                                 </label>
                                             );
                                         })}
