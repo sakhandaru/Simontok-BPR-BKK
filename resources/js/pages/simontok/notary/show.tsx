@@ -1012,7 +1012,7 @@ export default function NotaryOrdersShow({
                                 </div>
                             </div>
                             {isFinalProgressStep && (
-                                <div className="grid gap-2 md:col-span-2">
+                                <div className="grid min-w-0 gap-2 md:col-span-2">
                                     <Label htmlFor="final-documents">
                                         Dokumen final wajib
                                     </Label>
@@ -1053,24 +1053,24 @@ export default function NotaryOrdersShow({
                                     </p>
                                     {progress.data.final_documents.length >
                                         0 && (
-                                        <div className="rounded-md border bg-muted/20 p-3 text-sm">
+                                        <div className="min-w-0 rounded-md border bg-muted/20 p-3 text-sm">
                                             <div className="font-medium">
                                                 {progress.data.final_documents.length}{' '}
                                                 dokumen dipilih
                                             </div>
-                                            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                                            <ul className="mt-2 min-w-0 space-y-1 text-xs text-muted-foreground">
                                                 {progress.data.final_documents.map(
                                                     (file, index) => (
                                                         <li
                                                             key={`${file.name}-${file.size}`}
-                                                            className="flex items-center gap-2"
+                                                            className="flex min-w-0 items-start gap-2"
                                                         >
-                                                            <span className="min-w-0 flex-1 truncate">
+                                                            <span className="min-w-0 flex-1 break-all leading-5">
                                                                 {file.name}
                                                             </span>
                                                             <button
                                                                 type="button"
-                                                                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                                                                 aria-label={`Hapus ${file.name}`}
                                                                 onClick={() =>
                                                                     removeFinalDocument(
