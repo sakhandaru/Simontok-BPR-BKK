@@ -969,7 +969,7 @@ export default function NotaryOrdersShow({
                                 <div className="grid content-start gap-2">
                                     <Label>Catatan progres (opsional)</Label>
                                     <textarea
-                                        className="min-h-32 rounded-md border bg-background px-3 py-2 text-sm"
+                                        className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm lg:min-h-32"
                                         value={progress.data.catatan}
                                         placeholder="Tambahkan keterangan jika diperlukan"
                                         onChange={(e) =>
@@ -984,7 +984,7 @@ export default function NotaryOrdersShow({
                                 <div className="grid content-start gap-2">
                                     <Label>Kendala (opsional)</Label>
                                     <textarea
-                                        className="min-h-32 rounded-md border bg-background px-3 py-2 text-sm"
+                                        className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm lg:min-h-32"
                                         value={progress.data.kendala}
                                         placeholder="Tuliskan kendala yang menghambat pekerjaan"
                                         onChange={(e) =>
@@ -996,7 +996,7 @@ export default function NotaryOrdersShow({
                                 <div className="grid content-start gap-2">
                                     <Label>Bukti pendukung (opsional)</Label>
                                     <SimFileUpload
-                                        className="flex min-h-32 flex-col justify-center"
+                                        className="flex min-h-24 flex-col justify-center lg:min-h-32"
                                         value={progress.data.evidence}
                                         accept="application/pdf,image/*"
                                         onChange={(file) =>
@@ -1089,22 +1089,22 @@ export default function NotaryOrdersShow({
                                 </div>
                             )}
                         </div>
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap gap-2">
+                        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="grid w-full gap-2 sm:w-auto sm:flex sm:flex-wrap">
                                 {canViewDocuments && canRequestAdditionalDocuments && (
-                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setDocumentRequestOpen(true)}>
+                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] sm:w-auto" onClick={() => setDocumentRequestOpen(true)}>
                                         <FileText className="size-4" />
                                         Minta dokumen tambahan
                                     </Button>
                                 )}
                                 {canViewDocuments && canExtendCovernote && (
-                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setCovernoteOpen(true)}>
+                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] sm:w-auto" onClick={() => setCovernoteOpen(true)}>
                                         <Save className="size-4" />
                                         Perpanjang covernote
                                     </Button>
                                 )}
                             </div>
-                            <Button disabled={progress.processing}>
+                            <Button className="w-full sm:w-auto" disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
                             </Button>
