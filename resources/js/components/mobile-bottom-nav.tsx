@@ -155,7 +155,7 @@ export function MobileBottomNav() {
                     </Dialog>
                 </div>
             </nav>
-            {can('orders.create') && <Button asChild size="icon" className="sim-brand-blue-gradient size-14 shrink-0 rounded-full text-[var(--brand-yellow-middle)] shadow-sm hover:opacity-95" aria-label="Buat order"><Link href="/orders/create"><Plus className="size-6" strokeWidth={3} /></Link></Button>}
+            {can('orders.create') && <Button asChild size="icon" className="size-14 shrink-0 rounded-full bg-[var(--brand-blue)] text-[var(--brand-yellow-middle)] shadow-sm hover:bg-[var(--brand-blue-start)]" aria-label="Buat order"><Link href="/orders/create"><Plus className="size-6" strokeWidth={3} /></Link></Button>}
         </div>
     );
 }
