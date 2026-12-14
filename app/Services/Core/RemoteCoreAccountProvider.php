@@ -64,15 +64,15 @@ class RemoteCoreAccountProvider implements CoreAccountProvider
             $account = [...$summary, ...$account];
         }
 
-        if (blank($account['tgl_realisasi'] ?? data_get($account, 'credit.realization_date'))) {
+        if ($this->realizationDate($account) === null) {
             $summary = collect($this->search((string) ($account['account_number'] ?? ''), $branchCode, 100))
                 ->first(fn (array $candidate): bool => ($candidate['account_id'] ?? null) === $accountId
                     && ($candidate['account_number'] ?? null) === ($account['account_number'] ?? null));
 
-            if ($summary && filled(data_get($summary, 'credit.realization_date'))) {
+            if ($summary && $this->realizationDate($summary) !== null) {
                 $account['credit'] = [
                     ...((array) ($account['credit'] ?? [])),
-                    'realization_date' => data_get($summary, 'credit.realization_date'),
+                    'realization_date' => $this->realizationDate($summary),
                 ];
             }
         }
@@ -208,9 +208,7 @@ class RemoteCoreAccountProvider implements CoreAccountProvider
             'credit' => [
                 ...((array) ($account['credit'] ?? [])),
                 'loan_amount' => $account['plafond'] ?? data_get($account, 'credit.loan_amount'),
-                'realization_date' => filled($account['tgl_realisasi'] ?? null)
-                    ? $account['tgl_realisasi']
-                    : data_get($account, 'credit.realization_date'),
+                'realization_date' => $this->realizationDate($account),
             ],
             'collaterals' => collect($account['collaterals'] ?? [])
                 ->filter(fn ($collateral): bool => is_array($collateral))
@@ -221,6 +219,26 @@ class RemoteCoreAccountProvider implements CoreAccountProvider
                     'description' => $collateral['description'] ?? null,
                 ])->values()->all(),
         ];
+    }
+
+    /** @param array<string, mixed> $account */
+    private function realizationDate(array $account): mixed
+    {
+        foreach ([
+            'tgl_realisasi',
+            'tanggal_realisasi',
+            'realization_date',
+            'credit.realization_date',
+            'credit.tgl_realisasi',
+            'credit.tanggal_realisasi',
+        ] as $path) {
+            $value = data_get($account, $path);
+            if (filled($value)) {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $response */
