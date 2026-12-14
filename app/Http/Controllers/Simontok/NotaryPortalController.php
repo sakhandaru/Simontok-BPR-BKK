@@ -366,6 +366,14 @@ class NotaryPortalController extends Controller
         $this->abortIfCovernoteApprovalPending($order);
         abort_unless(in_array($order->status, [TrackAStatus::PersiapanPekerjaan, TrackAStatus::PerbaikanCovernote], true), 422, 'Biaya langkah hanya dapat diubah pada halaman persiapan pekerjaan.');
         abort_unless($order->notary_agreement_acknowledged_at, 422, 'Baca dan setujui PKS terlebih dahulu.');
+        $request->merge(['fees' => collect($request->input('fees', []))->map(function ($fee): array {
+            $fee = is_array($fee) ? $fee : [];
+            if (blank($fee['amount'] ?? null)) {
+                $fee['amount'] = 0;
+            }
+
+            return $fee;
+        })->all()]);
         $data = $request->validate([
             'fees' => ['required', 'array', 'min:1'],
             'fees.*.id' => ['nullable', 'integer'],
