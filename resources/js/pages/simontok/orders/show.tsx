@@ -3307,7 +3307,7 @@ function DraftOrderForm({
                         <FileText className="size-4" />Kelola dokumen
                     </Button>
                 </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="mt-4 flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
                     <DocumentSummary label="Dokumen wajib" value={`${requiredUploadedCount}/${requiredDocuments.length}`} note="sudah diunggah" />
                     <DocumentSummary label="Dokumen opsional" value={`${addonUploadedCount}/${addonDocuments.length}`} note="sudah diunggah" />
                     <DocumentSummary label="Total dokumen" value={`${totalUploadedCount}/${totalDocumentCount}`} note="tersedia" />
@@ -4164,7 +4164,7 @@ function checklistNameForDocument(
 }
 
 function DocumentSummary({ label, value, note }: { label: string; value: string; note: string }) {
-    return <div className="rounded-md border bg-background p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-lg font-semibold tabular-nums">{value}</div><div className="text-xs text-muted-foreground">{note}</div></div>;
+    return <div className="min-w-36 flex-1 rounded-md border bg-background p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-lg font-semibold tabular-nums">{value}</div><div className="text-xs text-muted-foreground">{note}</div></div>;
 }
 
 function DocumentSection({ title, description, documents, documentFilesFor, onAdd, onReplace, onDelete, orderId, required = false }: { title: string; description: string; documents: { id: number; name: string; job_type_names?: string[] }[]; documentFilesFor: (id: number) => any[]; onAdd: (document: { id: number; name: string }, file: File) => void; onReplace: (document: { id: number; name: string }, file: any) => void; onDelete: (document: PendingDocument) => void; orderId: number; required?: boolean }) {
