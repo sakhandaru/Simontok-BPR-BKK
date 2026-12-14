@@ -3308,8 +3308,8 @@ function DraftOrderForm({
                     </Button>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-                    <DocumentSummary label="Dokumen wajib" value={`${requiredUploadedCount}/${requiredDocuments.length}`} note="sudah diunggah" />
-                    <DocumentSummary label="Dokumen opsional" value={`${addonUploadedCount}/${addonDocuments.length}`} note="sudah diunggah" />
+                    <DocumentSummary label="Dokumen wajib" mobileLabel="Wajib" value={`${requiredUploadedCount}/${requiredDocuments.length}`} note="sudah diunggah" />
+                    <DocumentSummary label="Dokumen opsional" mobileLabel="Opsional" value={`${addonUploadedCount}/${addonDocuments.length}`} note="sudah diunggah" />
                     <DocumentSummary label="Total dokumen" value={`${totalUploadedCount}/${totalDocumentCount}`} note="tersedia" />
                 </div>
             </section>
@@ -4163,8 +4163,8 @@ function checklistNameForDocument(
     return null;
 }
 
-function DocumentSummary({ label, value, note }: { label: string; value: string; note: string }) {
-    return <div className="min-w-0 rounded-md border bg-background p-2 sm:p-3"><div className="text-[11px] leading-tight text-muted-foreground sm:text-xs">{label}</div><div className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-lg">{value}</div><div className="text-[11px] leading-tight text-muted-foreground sm:text-xs">{note}</div></div>;
+function DocumentSummary({ label, mobileLabel, value, note }: { label: string; mobileLabel?: string; value: string; note: string }) {
+    return <div className="min-w-0 rounded-md border bg-background p-2 sm:p-3"><div className="text-[11px] leading-tight text-muted-foreground sm:text-xs"><span className="sm:hidden">{mobileLabel ?? label}</span><span className="hidden sm:inline">{label}</span></div><div className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-lg">{value}</div><div className="text-[11px] leading-tight text-muted-foreground sm:text-xs">{note}</div></div>;
 }
 
 function DocumentSection({ title, description, documents, documentFilesFor, onAdd, onReplace, onDelete, orderId, required = false }: { title: string; description: string; documents: { id: number; name: string; job_type_names?: string[] }[]; documentFilesFor: (id: number) => any[]; onAdd: (document: { id: number; name: string }, file: File) => void; onReplace: (document: { id: number; name: string }, file: any) => void; onDelete: (document: PendingDocument) => void; orderId: number; required?: boolean }) {
