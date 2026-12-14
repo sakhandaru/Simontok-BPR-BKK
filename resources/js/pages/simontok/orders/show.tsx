@@ -1448,7 +1448,7 @@ export default function OrdersShow({
                                                         title={`Preview ${documentName}`}
                                                         className="pointer-events-none h-full w-full bg-white"
                                                     />
-                                                    <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-background/90 px-3 py-2 text-xs font-medium text-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                                                    <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-background/90 px-3 py-2 text-xs font-medium text-foreground opacity-100 transition-opacity sm:opacity-0 group-hover:opacity-100">
                                                         <span className="inline-flex items-center gap-1.5">
                                                             <Eye className="size-3.5" />
                                                             Buka preview

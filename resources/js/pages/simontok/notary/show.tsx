@@ -1143,7 +1143,7 @@ export default function NotaryOrdersShow({
                                 </div>
                             ) : (
                                 <>
-                                    <div className="space-y-2 md:hidden">
+                                    <div className="grid grid-cols-2 gap-2 md:hidden">
                                         {supportingDocuments.map((document: any) => {
                                             const documentName =
                                                 document.display_name ||
@@ -1153,21 +1153,29 @@ export default function NotaryOrdersShow({
                                             const downloadUrl = `/notary/orders/${order.id}/documents/${document.id}/download`;
 
                                             return (
-                                                <article key={`mobile-${document.id}`} className="flex min-w-0 items-center gap-3 rounded-md border p-3">
-                                                    <FileText className="size-5 shrink-0 text-muted-foreground" />
-                                                    <div className="min-w-0 flex-1">
-                                                        <h3 className="break-words text-sm font-medium">{documentName}</h3>
-                                                        <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                                                            {document.collateral?.job_type?.name ?? 'Agunan'} · v{document.version} · {formatBytes(document.file_size)}
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-muted-foreground">{formatTimelineDate(document.created_at)}</p>
+                                                <article key={`mobile-${document.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card">
+                                                    <a href={previewUrl} target="_blank" rel="noreferrer" className="relative block h-28 overflow-hidden border-b bg-muted/20" aria-label={`Buka preview ${documentName}`}>
+                                                        <iframe src={previewUrl} title={`Preview ${documentName}`} className="pointer-events-none h-full w-full bg-white" />
+                                                        <span className="absolute inset-x-0 bottom-0 bg-background/90 px-2 py-1 text-center text-[11px] font-medium">Lihat preview</span>
+                                                    </a>
+                                                    <div className="flex flex-1 flex-col justify-between gap-3 p-2.5">
+                                                        <div className="min-w-0">
+                                                            <div className="flex items-start gap-1.5">
+                                                                <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                                                                <h3 className="line-clamp-2 break-words text-xs font-medium">{documentName}</h3>
+                                                            </div>
+                                                            <p className="mt-1.5 break-words text-[11px] text-muted-foreground">{document.collateral?.job_type?.name ?? 'Agunan'}</p>
+                                                            <p className="mt-0.5 text-[11px] text-muted-foreground">v{document.version} · {formatBytes(document.file_size)}</p>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-1.5 border-t pt-2">
+                                                            <a href={previewUrl} target="_blank" rel="noreferrer" className="flex min-h-10 items-center justify-center gap-1 rounded-md border text-xs font-medium" aria-label={`Lihat ${documentName}`}>
+                                                                <Eye className="size-3.5" /> Lihat
+                                                            </a>
+                                                            <a href={downloadUrl} className="flex min-h-10 items-center justify-center gap-1 rounded-md border text-xs font-medium" aria-label={`Unduh ${documentName}`}>
+                                                                <Download className="size-3.5" /> Unduh
+                                                            </a>
+                                                        </div>
                                                     </div>
-                                                    <a href={previewUrl} target="_blank" rel="noreferrer" className="sim-icon-button size-11 shrink-0" aria-label={`Lihat ${documentName}`} title={`Lihat ${documentName}`}>
-                                                        <Eye className="size-4" />
-                                                    </a>
-                                                    <a href={downloadUrl} className="sim-icon-button size-11 shrink-0" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
-                                                        <Download className="size-4" />
-                                                    </a>
                                                 </article>
                                             );
                                         })}
