@@ -47,7 +47,7 @@ export default function JobTypes({ jobTypes, filters, documents }: { jobTypes: {
                             <tbody>
                                 {sortedRows.map((jobType) => (
                                     <tr key={jobType.id} className="border-t align-top">
-                                        <td className="px-4 py-3 font-medium">{jobType.code}</td><td className="px-4 py-3">{jobType.name}</td><td className="px-4 py-3">{jobType.sla_days ? <span className="font-medium">{jobType.sla_days} hari</span> : <span className="text-muted-foreground">Belum diatur</span>}<div className="text-xs text-muted-foreground">Hari kalender</div></td><td className="px-4 py-3 text-muted-foreground">{jobType.steps.map((step) => step.name).join(' -> ') || '-'}</td><td className="max-w-56 px-4 py-3"><DocumentSummary documents={jobType.documents} /></td><td className="px-4 py-3"><SimStatusBadge label={jobType.is_active ? 'Aktif' : 'Nonaktif'} tone={jobType.is_active ? 'success' : 'neutral'} /></td><td className="px-4 py-3"><div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit</Button><Button type="button" variant="ghost" size="sm" onClick={() => toggleStatus(jobType)}><Power className="size-4" />{jobType.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button></div></td>
+                                        <td className="px-4 py-3 font-medium">{jobType.code}</td><td className="px-4 py-3">{jobType.name}</td><td className="px-4 py-3">{jobType.sla_days ? <span className="font-medium">{jobType.sla_days} hari</span> : <span className="text-muted-foreground">Belum diatur</span>}<div className="text-xs text-muted-foreground">Hari kalender</div></td><td className="px-4 py-3 text-muted-foreground">{jobType.steps.map((step) => step.name).join(' -> ') || '-'}</td><td className="min-w-56 px-4 py-3"><DocumentSummary documents={jobType.documents} /></td><td className="px-4 py-3"><SimStatusBadge label={jobType.is_active ? 'Aktif' : 'Nonaktif'} tone={jobType.is_active ? 'success' : 'neutral'} /></td><td className="px-4 py-3"><div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => editJobType(jobType)}><Edit3 className="size-4" />Edit</Button><Button type="button" variant="ghost" size="sm" onClick={() => toggleStatus(jobType)}><Power className="size-4" />{jobType.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button></div></td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -81,9 +81,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 
 function DocumentSummary({ documents }: { documents: { id: number; name: string; is_required?: boolean }[] }) {
     if (documents.length === 0) return <span className="text-muted-foreground">Belum diatur</span>;
-    const visible = documents.slice(0, 3).map((document) => document.name).join(' · ');
-    const remaining = documents.length - Math.min(documents.length, 3);
-    return <span className="leading-5"><span className="font-medium">{documents.length} dokumen wajib</span><span className="mt-0.5 block truncate text-muted-foreground">{visible}{remaining > 0 ? ` · +${remaining} lainnya` : ''}</span></span>;
+    return <div className="leading-5"><span className="font-medium">{documents.length} dokumen wajib</span><ul className="mt-1 space-y-1 text-muted-foreground">{documents.map((document) => <li key={document.id} className="break-words">{document.name}</li>)}</ul></div>;
 }
 
 JobTypes.layout = { breadcrumbs: [{ title: 'Jenis Pekerjaan', href: '/job-types' }] };
