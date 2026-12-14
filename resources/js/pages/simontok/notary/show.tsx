@@ -1109,13 +1109,7 @@ export default function NotaryOrdersShow({
                                     </Button>
                                 )}
                             </div>
-                            <Button className="hidden w-full lg:inline-flex lg:w-auto" disabled={progress.processing}>
-                                <Save className="size-4" />
-                                Simpan progres
-                            </Button>
-                        </div>
-                        <div className="sticky bottom-24 z-20 -mx-4 mt-2 border-t bg-background p-3 lg:hidden">
-                            <Button className="min-h-12 w-full" disabled={progress.processing}>
+                            <Button className="w-full lg:w-auto" disabled={progress.processing}>
                                 <Save className="size-4" />
                                 Simpan progres
                             </Button>
