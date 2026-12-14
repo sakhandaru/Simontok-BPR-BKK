@@ -27,6 +27,8 @@ export default function NotaryOrderTransition({
 }) {
     const [agreementOpened, setAgreementOpened] = useState(Boolean(agreement?.acknowledged));
     const [agreementConfirmed, setAgreementConfirmed] = useState(Boolean(agreement?.acknowledged));
+    const [collateralFilter, setCollateralFilter] = useState('all');
+    const [jobFilter, setJobFilter] = useState('all');
     const initialFees = useMemo(
         () => order.collaterals.flatMap((collateral: any) => (collateral.jobs ?? []).flatMap((job: any) => {
             const savedSteps = stepFees
@@ -66,6 +68,14 @@ export default function NotaryOrderTransition({
         && fees.data.fees.every((fee: any) => fee.step_name.trim() !== '' && fee.amount !== '' && fee.amount !== null && fee.amount !== undefined)
         && order.collaterals.every((collateral: any) => (collateral.jobs ?? []).every((job: any) => fees.data.fees.some((fee: any) => Number(fee.order_collateral_job_id) === Number(job.id))));
     const stepTotal = fees.data.fees.reduce((sum: number, fee: any) => sum + Number(fee.amount || 0), 0);
+    const filterJobs = order.collaterals
+        .filter((collateral: any) => collateralFilter === 'all' || String(collateral.id) === collateralFilter)
+        .flatMap((collateral: any) => (collateral.jobs ?? []).map((job: any) => ({ collateral, job })));
+    const visibleFeeEntries = fees.data.fees
+        .map((fee: any, index: number) => ({ fee, index }))
+        .filter(({ fee }: { fee: any; index: number }) => !fee.is_auto_final
+            && (collateralFilter === 'all' || String(fee.order_collateral_id) === collateralFilter)
+            && (jobFilter === 'all' || String(fee.order_collateral_job_id) === jobFilter));
 
     const acknowledgeAgreement = () => {
         router.post(`/notary/orders/${order.id}/agreement/acknowledge`, {}, { preserveScroll: true });
@@ -93,10 +103,15 @@ export default function NotaryOrderTransition({
     const addFee = () => {
         const next = [...fees.data.fees];
         const finalIndex = next.findIndex((fee: any) => fee.is_auto_final);
+        const selectedJob = filterJobs.find(({ job }: { job: any }) => jobFilter !== 'all' && String(job.id) === jobFilter)?.job
+            ?? filterJobs[0]?.job;
+        const selectedCollateral = selectedJob
+            ? order.collaterals.find((collateral: any) => collateral.jobs?.some((job: any) => Number(job.id) === Number(selectedJob.id)))
+            : order.collaterals[0];
         next.splice(finalIndex < 0 ? next.length : finalIndex, 0, {
             id: null,
-            order_collateral_id: Number(order.collaterals?.[0]?.id),
-            order_collateral_job_id: Number(order.collaterals?.[0]?.jobs?.[0]?.id),
+            order_collateral_id: Number(selectedCollateral?.id),
+            order_collateral_job_id: Number(selectedJob?.id),
             job_type_step_id: null,
             step_name: '',
             amount: 0,
@@ -107,10 +122,11 @@ export default function NotaryOrderTransition({
     const removeFee = (index: number) => fees.setData('fees', fees.data.fees.filter((_: any, feeIndex: number) => feeIndex !== index));
 
     const moveFee = (index: number, direction: -1 | 1) => {
-        const nextIndex = index + direction;
-        if (nextIndex < 0 || nextIndex >= fees.data.fees.length) return;
+        const visiblePosition = visibleFeeEntries.findIndex((entry: any) => entry.index === index);
+        const target = visibleFeeEntries[visiblePosition + direction];
+        if (visiblePosition < 0 || !target) return;
         const next = [...fees.data.fees];
-        [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+        [next[index], next[target.index]] = [next[target.index], next[index]];
         fees.setData('fees', next);
     };
 
@@ -229,17 +245,22 @@ export default function NotaryOrderTransition({
                         <div className="p-4 text-sm text-muted-foreground">Bagian ini aktif setelah PKS dibaca dan disetujui.</div>
                     ) : (
                         <form onSubmit={submitStepFees} className="p-4">
+                            <div className="grid gap-3 border-b pb-4 sm:grid-cols-2">
+                                <div className="grid gap-1.5"><Label>Agunan</Label><SimSelect value={collateralFilter} onChange={(value) => { setCollateralFilter(value || 'all'); setJobFilter('all'); }} options={[{ value: 'all', label: 'Semua agunan' }, ...order.collaterals.map((collateral: any) => ({ value: String(collateral.id), label: `${collateral.nama_agunan || 'Agunan'} · ${collateral.agunan_id || `AGN-${collateral.id}`}` }))]} /></div>
+                                <div className="grid gap-1.5"><Label>Pekerjaan</Label><SimSelect value={jobFilter} onChange={(value) => setJobFilter(value || 'all')} options={[{ value: 'all', label: 'Semua pekerjaan' }, ...filterJobs.map(({ collateral, job }: { collateral: any; job: any }) => ({ value: String(job.id), label: `${job.job_type?.name ?? 'Pekerjaan'} · ${collateral.nama_agunan || collateral.agunan_id || `AGN-${collateral.id}`}` }))]} disabled={filterJobs.length === 0} /></div>
+                            </div>
                             <div className="divide-y rounded-md border">
-                                {fees.data.fees.map((fee: any, index: number) => fee.is_auto_final ? null : (
+                                {visibleFeeEntries.map(({ fee, index }: { fee: any; index: number }) => (
                                     <div key={fee.id ?? `new-${index}`} className="grid gap-3 p-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
                                         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)]">
                                             <div className="grid gap-1"><Label>{fee.is_auto_final ? 'Langkah otomatis' : 'Nama langkah'}</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">Selesai</div> : <Input value={fee.step_name} onChange={(event) => updateFee(index, 'step_name', event.target.value)} placeholder="Contoh: Pemeriksaan dokumen" />}</div>
                                             <div className="grid gap-1"><Label>Pekerjaan</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{jobLabel(order, fee.order_collateral_job_id)}</div> : <SimSelect value={String(fee.order_collateral_job_id)} onChange={(value) => updateFeeJob(index, Number(value))} options={order.collaterals.flatMap((item: any) => (item.jobs ?? []).map((job: any) => ({ value: String(job.id), label: `${job.job_type?.name ?? 'Pekerjaan'} · ${item.nama_agunan || item.agunan_id || `AGN-${item.id}`}` })))} placeholder="Pilih pekerjaan" />}</div>
                                         </div>
                                         {fee.is_auto_final ? <div className="grid gap-1"><Label>Nominal</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Rp 0</div></div> : canEditTransition ? <div className="grid gap-1"><Label>Nominal</Label><RupiahInput value={fee.amount} onChange={(value) => updateFee(index, 'amount', value)} /></div> : <div className="font-medium">{money(fee.amount)}</div>}
-                                        {canEditTransition && !fee.is_auto_final && <div className="flex items-center gap-1"><Button type="button" size="icon" variant="outline" aria-label="Naikkan langkah" disabled={index === 0} onClick={() => moveFee(index, -1)}><ArrowUp className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label="Turunkan langkah" disabled={index === fees.data.fees.length - 1 || fees.data.fees[index + 1]?.is_auto_final} onClick={() => moveFee(index, 1)}><ArrowDown className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label={`Hapus ${fee.step_name || 'langkah'}`} onClick={() => removeFee(index)}><Trash2 className="size-4" /></Button></div>}
+                                        {canEditTransition && <div className="flex items-center gap-1"><Button type="button" size="icon" variant="outline" aria-label="Naikkan langkah" disabled={visibleFeeEntries.findIndex((entry: any) => entry.index === index) === 0} onClick={() => moveFee(index, -1)}><ArrowUp className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label="Turunkan langkah" disabled={visibleFeeEntries.findIndex((entry: any) => entry.index === index) === visibleFeeEntries.length - 1} onClick={() => moveFee(index, 1)}><ArrowDown className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label={`Hapus ${fee.step_name || 'langkah'}`} onClick={() => removeFee(index)}><Trash2 className="size-4" /></Button></div>}
                                     </div>
                                 ))}
+                                {visibleFeeEntries.length === 0 && <p className="p-4 text-sm text-muted-foreground">Tidak ada langkah untuk filter ini.</p>}
                             </div>
                             {canEditTransition && <Button type="button" variant="outline" className="mt-3" onClick={addFee}><Plus className="size-4" /> Tambah langkah</Button>}
                             <div className="mt-4 grid gap-2 border-t pt-4 text-sm sm:grid-cols-3">
