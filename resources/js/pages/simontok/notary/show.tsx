@@ -201,7 +201,6 @@ export default function NotaryOrdersShow({
             onSuccess: () =>
                 progress.reset(
                     'status',
-                    'order_collateral_job_id',
                     'catatan',
                     'kendala',
                     'evidence',
