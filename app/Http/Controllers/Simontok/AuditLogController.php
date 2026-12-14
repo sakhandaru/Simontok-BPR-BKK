@@ -11,7 +11,6 @@ use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderCollateral;
 use App\Models\OrderDocument;
-use App\Models\OrderHandover;
 use App\Models\PaymentRequest;
 use App\Models\Role;
 use App\Models\User;
@@ -116,7 +115,6 @@ class AuditLogController extends Controller
             'PaymentRequest' => PaymentRequest::class,
             'OrderDocument' => OrderDocument::class,
             'OrderCollateral' => OrderCollateral::class,
-            'OrderHandover' => OrderHandover::class,
             'Notification' => Notification::class,
         ][$log->entity_type ?? ''] ?? null;
 
@@ -135,7 +133,6 @@ class AuditLogController extends Controller
             'PaymentRequest' => [$entity->invoice_no],
             'OrderDocument' => [$entity->display_name, $entity->original_name],
             'OrderCollateral' => [$entity->deskripsi_agunan, $entity->agunan_id],
-            'OrderHandover' => [$entity->receiver_name],
             'Notification' => [$entity->title],
             default => [$entity->name, $entity->code],
         })->first(fn ($value) => filled($value));
@@ -155,7 +152,7 @@ class AuditLogController extends Controller
             'PaymentRequest' => 'Permintaan pembayaran',
             'OrderDocument' => 'Dokumen order',
             'OrderCollateral' => 'Agunan order',
-            'OrderHandover' => 'Handover dokumen',
+            'OrderHandover' => 'Riwayat handover',
             'Notification' => 'Notifikasi',
         ][$entityType ?? ''] ?? 'Objek';
     }

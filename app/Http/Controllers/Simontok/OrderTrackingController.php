@@ -40,11 +40,10 @@ class OrderTrackingController extends Controller
             'current_node' => $currentNode,
             'progress' => $progress,
             'risk_flag' => $order->risk_flag,
-            'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum invoice',
+            'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum ada tagihan',
             'created_at' => $this->formatDate($order->created_at),
             'collaterals_count' => $order->collaterals_count ?? $order->collaterals()->count(),
             'documents_count' => $order->documents_count ?? $order->documents()->count(),
-            'handovers_count' => $order->handovers_count ?? $order->handovers()->count(),
         ];
     }
 
@@ -56,7 +55,7 @@ class OrderTrackingController extends Controller
             TrackAStatus::MenungguVerifikasiNotaris, TrackAStatus::PerbaikanDokumen => 'Verifikasi notaris',
             TrackAStatus::DokumenValid, TrackAStatus::ProsesAkta, TrackAStatus::ProsesBpnSamsat => 'Proses akta/BPN',
             TrackAStatus::DraftDiunggah, TrackAStatus::MenungguValidasiBpr, TrackAStatus::DokumenFinalDiunggah => 'Validasi BPR',
-            TrackAStatus::DokumenFisikDiterima => 'Fisik & bayar',
+            TrackAStatus::DokumenFisikDiterima => 'Dokumen final',
             TrackAStatus::Selesai => 'Selesai',
             TrackAStatus::DitolakNotaris => 'Ditolak notaris',
             TrackAStatus::Dibatalkan => 'Dibatalkan',
@@ -73,8 +72,7 @@ class OrderTrackingController extends Controller
             TrackAStatus::DokumenValid => 38,
             TrackAStatus::ProsesAkta, TrackAStatus::ProsesBpnSamsat => 50,
             TrackAStatus::DraftDiunggah, TrackAStatus::MenungguValidasiBpr => 63,
-            TrackAStatus::DokumenFinalDiunggah => 75,
-            TrackAStatus::DokumenFisikDiterima => 88,
+            TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima => 75,
             TrackAStatus::Selesai => 100,
             TrackAStatus::DitolakNotaris, TrackAStatus::Dibatalkan => 100,
         };

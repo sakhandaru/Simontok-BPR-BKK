@@ -29,7 +29,7 @@ class StandardUatDataSeeder extends Seeder
     private function resetDummyOperationalData(): void
     {
         $operationalTables = [
-            'payments', 'payment_requests', 'order_handovers', 'order_documents',
+            'payments', 'payment_requests', 'order_documents',
             'order_checklists', 'order_progress', 'order_revisions', 'order_status_histories',
             'order_step_fees', 'order_collateral_jobs', 'order_collaterals', 'covernote_extensions',
             'document_requests', 'notification_deliveries', 'notifications', 'announcement_reads',

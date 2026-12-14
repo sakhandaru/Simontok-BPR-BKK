@@ -52,7 +52,6 @@ class DemoFullDataSeeder extends Seeder
         $jobTypes = JobType::where('is_active', true)->take(6)->get();
         $admin = User::where('email', 'admin')->first() ?? User::first();
         $notaryUser = User::where('email', 'notaris')->first() ?? $admin;
-        $manager = User::where('email', 'pimpinan')->first() ?? $admin;
 
         $customers = array_merge([
             'Budi Santoso', 'Siti Aminah', 'Agus Waryanto', 'Dewi Lestari', 'Sri Wahyuni',
@@ -79,7 +78,6 @@ class DemoFullDataSeeder extends Seeder
             TrackAStatus::DraftDiunggah,
             TrackAStatus::MenungguValidasiBpr,
             TrackAStatus::DokumenFinalDiunggah,
-            TrackAStatus::DokumenFisikDiterima,
             TrackAStatus::Selesai,
         ];
 
@@ -122,7 +120,6 @@ class DemoFullDataSeeder extends Seeder
 
             $order->collaterals()->delete();
             $order->documents()->delete();
-            $order->handovers()->delete();
             $order->paymentRequest()->first()?->payments()->delete();
             $order->paymentRequest()->delete();
             $order->progress()->delete();
@@ -187,19 +184,9 @@ class DemoFullDataSeeder extends Seeder
                     ]);
                 }
 
-                if (in_array($status, [TrackAStatus::DokumenFisikDiterima, TrackAStatus::Selesai], true)) {
-                    $order->handovers()->create([
-                        'order_collateral_id' => $collateral->id,
-                        'receiver_name' => 'Admin Legal',
-                        'method' => 'kurir',
-                        'handed_over_at' => now()->subDays($index % 6),
-                        'maker_id' => $admin?->id,
-                        'made_at' => now()->subDays($index % 6),
-                    ]);
-                }
             }
 
-            $this->seedPayment($order, $index, $admin?->id, $manager?->id);
+            $this->seedPayment($order, $index, $admin?->id);
 
             $journeyStatuses = [
                 TrackAStatus::Draft,
@@ -213,7 +200,6 @@ class DemoFullDataSeeder extends Seeder
                 TrackAStatus::DraftDiunggah,
                 TrackAStatus::MenungguValidasiBpr,
                 TrackAStatus::DokumenFinalDiunggah,
-                TrackAStatus::DokumenFisikDiterima,
                 TrackAStatus::Selesai,
             ];
             $currentJourneyIndex = array_search($status, $journeyStatuses, true);
@@ -339,7 +325,8 @@ class DemoFullDataSeeder extends Seeder
             TrackAStatus::PerbaikanDokumen => TrackBDocStatus::PerluPerbaikan,
             TrackAStatus::DokumenValid, TrackAStatus::ProsesAkta, TrackAStatus::ProsesBpnSamsat => TrackBDocStatus::DokumenValid,
             TrackAStatus::DraftDiunggah => TrackBDocStatus::DraftDiunggah,
-            TrackAStatus::MenungguValidasiBpr, TrackAStatus::DokumenFinalDiunggah => TrackBDocStatus::FinalDiunggah,
+            TrackAStatus::MenungguValidasiBpr => TrackBDocStatus::FinalDiunggah,
+            TrackAStatus::DokumenFinalDiunggah => TrackBDocStatus::FinalDivalidasi,
             default => TrackBDocStatus::FinalDivalidasi,
         };
     }
@@ -355,7 +342,7 @@ class DemoFullDataSeeder extends Seeder
 
     private function coverStatusFor($coverEnd, TrackAStatus $status): TrackCCovernoteStatus
     {
-        if (in_array($status, [TrackAStatus::DokumenFisikDiterima, TrackAStatus::Selesai], true)) {
+        if ($status === TrackAStatus::Selesai) {
             return TrackCCovernoteStatus::DigantiSertifikat;
         }
 
@@ -368,30 +355,25 @@ class DemoFullDataSeeder extends Seeder
             : TrackCCovernoteStatus::Aktif;
     }
 
-    private function seedPayment(Order $order, int $index, ?int $adminId, ?int $managerId): void
+    private function seedPayment(Order $order, int $index, ?int $adminId): void
     {
-        if ($index % 4 === 0) {
+        if ($order->collaterals()->where('doc_status', '!=', TrackBDocStatus::FinalDivalidasi->value)->exists()) {
             return;
         }
 
-        $status = match ($index % 5) {
-            1 => TrackDPaymentStatus::Diajukan,
-            2 => TrackDPaymentStatus::DiverifikasiAdmin,
-            3 => TrackDPaymentStatus::Disetujui,
-            default => TrackDPaymentStatus::Dibayar,
-        };
+        $status = $order->status === TrackAStatus::Selesai || $index % 3 !== 0
+            ? TrackDPaymentStatus::Dibayar
+            : TrackDPaymentStatus::Diajukan;
 
         $request = $order->paymentRequest()->create([
-            'invoice_no' => 'INV-'.$order->order_no,
-            'nominal' => $order->nominal,
+            'nominal' => $order->totalServiceFee(),
             'skema_pembayaran' => $order->skema_pembayaran,
             'status' => $status,
-            'catatan_notaris' => 'Invoice simulasi.',
             'requested_at' => now()->subDays(8 - ($index % 6)),
-            'verified_by' => in_array($status, [TrackDPaymentStatus::DiverifikasiAdmin, TrackDPaymentStatus::Disetujui, TrackDPaymentStatus::Dibayar], true) ? $adminId : null,
-            'verified_at' => in_array($status, [TrackDPaymentStatus::DiverifikasiAdmin, TrackDPaymentStatus::Disetujui, TrackDPaymentStatus::Dibayar], true) ? now()->subDays(4) : null,
-            'approved_by' => in_array($status, [TrackDPaymentStatus::Disetujui, TrackDPaymentStatus::Dibayar], true) ? $managerId : null,
-            'approved_at' => in_array($status, [TrackDPaymentStatus::Disetujui, TrackDPaymentStatus::Dibayar], true) ? now()->subDays(2) : null,
+            'verified_by' => $status === TrackDPaymentStatus::Dibayar ? $adminId : null,
+            'verified_at' => $status === TrackDPaymentStatus::Dibayar ? now()->subDays(4) : null,
+            'approved_by' => $status === TrackDPaymentStatus::Dibayar ? $adminId : null,
+            'approved_at' => $status === TrackDPaymentStatus::Dibayar ? now()->subDays(2) : null,
             'paid_at' => $status === TrackDPaymentStatus::Dibayar ? now()->subDay() : null,
         ]);
 
@@ -399,7 +381,7 @@ class DemoFullDataSeeder extends Seeder
             $request->payments()->create([
                 'order_id' => $order->id,
                 'paid_at' => now()->subDay(),
-                'nominal' => $order->nominal,
+                'nominal' => $order->totalServiceFee(),
                 'bukti_path' => "demo/payment-{$order->order_no}.pdf",
                 'uploaded_by' => $adminId,
                 'catatan' => 'Bukti bayar simulasi.',

@@ -45,7 +45,7 @@ class DocumentArchiveController extends Controller
         $filtered = DocumentArchive::query()
             ->with(['documentable', 'uploader:id,name'])
             ->when($notaryOnly, function ($query) use ($request): void {
-                $query->whereIn('category', ['dokumen_agunan', 'covernote', 'hasil_pekerjaan', 'serah_terima', 'bukti_pembayaran'])
+                $query->whereIn('category', ['dokumen_agunan', 'covernote', 'hasil_pekerjaan', 'bukti_pembayaran'])
                     ->where(function ($query) use ($request): void {
                         $query
                             ->whereHasMorph('documentable', [Order::class], fn ($order) => $order->where('notary_id', $request->user()->notary_id))
@@ -272,7 +272,7 @@ class DocumentArchiveController extends Controller
     {
         $user = request()->user();
         if ($user?->notary_id) {
-            abort_unless(in_array($version->category, ['dokumen_agunan', 'covernote', 'hasil_pekerjaan', 'serah_terima', 'bukti_pembayaran'], true), 404);
+            abort_unless(in_array($version->category, ['dokumen_agunan', 'covernote', 'hasil_pekerjaan', 'bukti_pembayaran'], true), 404);
             $version->loadMissing('documentable');
             $visible = match ($version->documentable_type) {
                 OrderCollateral::class => $version->documentable?->loadMissing('order')->order?->notary_id === $user->notary_id,

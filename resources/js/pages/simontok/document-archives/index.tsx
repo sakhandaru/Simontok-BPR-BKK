@@ -42,7 +42,6 @@ function archiveDetail(item: ArchiveItem): { primary: string; secondary?: string
     const metadata = item.metadata ?? {};
     if (item.category === 'legalitas_rekanan') return { primary: [metadata.agreement_type, metadata.pks_no].filter(Boolean).join(' · ') || '-', secondary: [metadata.pks_start, metadata.pks_end].filter(Boolean).join(' – ') };
     if (item.category === 'covernote') return { primary: metadata.covernote_no ? `No. ${metadata.covernote_no}` : 'Covernote', secondary: metadata.covernote_end ? `Berlaku sampai ${metadata.covernote_end}` : undefined };
-    if (item.category === 'serah_terima') return { primary: metadata.receiver_name ? `Penerima: ${metadata.receiver_name}` : 'Tanda terima', secondary: metadata.handed_over_at ? String(metadata.handed_over_at) : undefined };
     if (item.category === 'bukti_pembayaran') return { primary: metadata.nominal ? `Nominal: ${metadata.nominal}` : 'Bukti pelunasan', secondary: metadata.paid_at ? String(metadata.paid_at) : undefined };
     return { primary: item.title, secondary: item.document_type };
 }
@@ -58,7 +57,6 @@ export default function DocumentArchives({ filters, notaries, categories, versio
         { value: 'dokumen_agunan', label: 'Dokumen agunan' },
         { value: 'covernote', label: 'Covernote' },
         { value: 'hasil_pekerjaan', label: 'Hasil pekerjaan' },
-        { value: 'serah_terima', label: 'Serah terima' },
         { value: 'bukti_pembayaran', label: 'Bukti pelunasan' },
     ];
     const activeCategory = data.category || '';

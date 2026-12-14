@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Simontok;
 use App\Enums\OrderDocumentType;
 use App\Enums\TrackAStatus;
 use App\Enums\TrackBDocStatus;
+use App\Enums\TrackDPaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderChecklist;
@@ -234,6 +235,7 @@ class OrderDocumentController extends Controller
                     'actor_id' => $request->user()->id,
                     'reason' => 'Semua dokumen final tervalidasi.',
                 ]);
+                $this->ensureGeneratedBilling($request, $order);
             }
 
             Audit::record($request, 'documents', $order, 'validate_final', 'Dokumen final divalidasi.', [
@@ -281,6 +283,7 @@ class OrderDocumentController extends Controller
                     'actor_id' => $request->user()->id,
                     'reason' => 'Semua dokumen final tervalidasi.',
                 ]);
+                $this->ensureGeneratedBilling($request, $order);
             }
 
             Audit::record($request, 'documents', $order, 'validate_final', 'Seluruh dokumen final pada progres divalidasi sekaligus.', [
@@ -412,6 +415,64 @@ class OrderDocumentController extends Controller
                 'reason' => 'Upload dokumen '.$type->value.'.',
             ]);
         }
+    }
+
+    private function ensureGeneratedBilling(Request $request, Order $order): void
+    {
+        $paymentRequest = $order->paymentRequest()->first();
+        $created = false;
+
+        if (! $paymentRequest) {
+            $paymentRequest = $order->paymentRequest()->create([
+                'nominal' => $order->totalServiceFee(),
+                'skema_pembayaran' => $order->skema_pembayaran,
+                'status' => TrackDPaymentStatus::Diajukan,
+                'requested_at' => now(),
+            ]);
+            $created = true;
+        }
+
+        $currentAmount = number_format((float) $paymentRequest->nominal, 2, '.', '');
+        $generatedAmount = number_format($order->totalServiceFee(), 2, '.', '');
+        $needsRefresh = $paymentRequest->status !== TrackDPaymentStatus::Diajukan
+            || $paymentRequest->invoice_no !== null
+            || $currentAmount !== $generatedAmount
+            || $paymentRequest->skema_pembayaran !== $order->skema_pembayaran;
+
+        if (! $created && $needsRefresh && $paymentRequest->status !== TrackDPaymentStatus::Dibayar && ! $paymentRequest->payments()->exists()) {
+            $paymentRequest->update([
+                'invoice_no' => null,
+                'nominal' => $order->totalServiceFee(),
+                'skema_pembayaran' => $order->skema_pembayaran,
+                'status' => TrackDPaymentStatus::Diajukan,
+                'requested_at' => now(),
+                'verified_by' => null,
+                'verified_at' => null,
+                'catatan_verifikasi' => null,
+                'approved_by' => null,
+                'approved_at' => null,
+                'catatan_approver' => null,
+                'rejected_by' => null,
+                'rejected_at' => null,
+            ]);
+            $created = true;
+        }
+
+        if (! $created) {
+            return;
+        }
+
+        Audit::record($request, 'payments', $paymentRequest, 'generate_billing', 'Rincian tagihan dibuat otomatis setelah seluruh dokumen final tervalidasi.', [
+            'nominal' => $paymentRequest->nominal,
+            'skema_pembayaran' => $paymentRequest->skema_pembayaran,
+        ]);
+
+        InAppNotification::forInternalOrder(
+            $order,
+            'Tagihan siap diperiksa',
+            "Rincian tagihan order {$order->order_no} dibuat otomatis dan menunggu pemeriksaan serta pencatatan pembayaran Admin Legal.",
+            "/orders/{$order->id}",
+        );
     }
 
     private function authorizeDocumentAccess(Request $request, Order $order): void

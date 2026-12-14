@@ -64,6 +64,19 @@ class RemoteCoreAccountProvider implements CoreAccountProvider
             $account = [...$summary, ...$account];
         }
 
+        if (blank($account['tgl_realisasi'] ?? data_get($account, 'credit.realization_date'))) {
+            $summary = collect($this->search((string) ($account['account_number'] ?? ''), $branchCode, 100))
+                ->first(fn (array $candidate): bool => ($candidate['account_id'] ?? null) === $accountId
+                    && ($candidate['account_number'] ?? null) === ($account['account_number'] ?? null));
+
+            if ($summary && filled(data_get($summary, 'credit.realization_date'))) {
+                $account['credit'] = [
+                    ...((array) ($account['credit'] ?? [])),
+                    'realization_date' => data_get($summary, 'credit.realization_date'),
+                ];
+            }
+        }
+
         if (! $this->hasIdentity($account)) {
             throw new HttpException(502, 'Identitas nasabah dari API belum lengkap.');
         }
@@ -195,7 +208,9 @@ class RemoteCoreAccountProvider implements CoreAccountProvider
             'credit' => [
                 ...((array) ($account['credit'] ?? [])),
                 'loan_amount' => $account['plafond'] ?? data_get($account, 'credit.loan_amount'),
-                'realization_date' => $account['tgl_realisasi'] ?? data_get($account, 'credit.realization_date'),
+                'realization_date' => filled($account['tgl_realisasi'] ?? null)
+                    ? $account['tgl_realisasi']
+                    : data_get($account, 'credit.realization_date'),
             ],
             'collaterals' => collect($account['collaterals'] ?? [])
                 ->filter(fn ($collateral): bool => is_array($collateral))

@@ -50,7 +50,7 @@ enum TrackAStatus: string
             self::DraftDiunggah => 'Draft diunggah',
             self::MenungguValidasiBpr => 'Menunggu validasi BPR',
             self::DokumenFinalDiunggah => 'Dokumen final diunggah',
-            self::DokumenFisikDiterima => 'Dokumen fisik diterima',
+            self::DokumenFisikDiterima => 'Dokumen final tervalidasi',
             self::Selesai => 'Selesai',
             self::DitolakNotaris => 'Ditolak notaris',
             self::Dibatalkan => 'Dibatalkan',

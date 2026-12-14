@@ -80,11 +80,6 @@ class OrderCollateral extends Model
         return $this->hasMany(OrderDocument::class);
     }
 
-    public function handovers(): HasMany
-    {
-        return $this->hasMany(OrderHandover::class);
-    }
-
     public function covernoteExtensions(): HasMany
     {
         return $this->hasMany(CovernoteExtension::class);

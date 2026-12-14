@@ -28,10 +28,7 @@ class WorkQueueController extends Controller
             $this->add($tasks, (clone $orders)->whereIn('status', [TrackAStatus::MenungguApprovalCovernote->value, TrackAStatus::MenungguApprovalCovernoteKepalaCabang->value])->get(), 'Persetujuan biaya & covernote', 'Biaya langkah dan covernote menunggu persetujuan.', 'important');
         }
         if ($user->hasPermission('payments.pay')) {
-            $this->add($tasks, (clone $orders)->where('status', TrackAStatus::DokumenFisikDiterima->value)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', [TrackDPaymentStatus::DiverifikasiAdmin->value, TrackDPaymentStatus::Disetujui->value]))->get(), 'Unggah bukti pelunasan', 'Invoice sudah diverifikasi dan siap dilunasi setelah dokumen fisik diterima.', 'important');
-        }
-        if ($user->hasPermission('handovers.manage')) {
-            $this->add($tasks, (clone $orders)->where('status', TrackAStatus::DokumenFinalDiunggah->value)->get(), 'Handover dokumen', 'Dokumen final siap dicatat serah terimanya.', 'normal');
+            $this->add($tasks, (clone $orders)->whereIn('status', [TrackAStatus::DokumenFinalDiunggah->value, TrackAStatus::DokumenFisikDiterima->value])->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', [TrackDPaymentStatus::Diajukan->value, TrackDPaymentStatus::DiverifikasiAdmin->value, TrackDPaymentStatus::Disetujui->value]))->get(), 'Periksa tagihan & catat pembayaran', 'Rincian tagihan menunggu pemeriksaan Admin Legal dan bukti transaksi.', 'important');
         }
         if ($user->hasPermission('orders.manage')) {
             $this->add($tasks, (clone $orders)->where('status', TrackAStatus::PerluPerbaikanOrder->value)->get(), 'Lengkapi order', 'Order dikembalikan untuk diperbaiki.', 'normal');

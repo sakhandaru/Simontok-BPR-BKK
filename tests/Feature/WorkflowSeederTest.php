@@ -9,7 +9,10 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoFullDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class WorkflowSeederTest extends TestCase
@@ -19,11 +22,12 @@ class WorkflowSeederTest extends TestCase
     public function test_full_seeder_registers_workflow_roles_and_statuses(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $this->assertNull(Role::where('code', 'keuangan')->first());
-        $this->assertNotNull(Role::where('code', 'kadiv_operasional')->first());
-        $this->assertNotNull(Permission::where('code', 'payments.verify')->first());
-        $this->assertNotNull(Permission::where('code', 'payments.approve')->first());
+        $this->assertNotNull(Role::where('code', 'kadiv_ops_pusat')->first());
+        $this->assertNull(Permission::where('code', 'payments.verify')->first());
+        $this->assertNull(Permission::where('code', 'payments.approve')->first());
         $this->assertNotNull(Permission::where('code', 'payments.pay')->first());
         $this->assertNotNull(Permission::where('code', 'documents.validate')->first());
 
@@ -33,71 +37,57 @@ class WorkflowSeederTest extends TestCase
         $this->assertTrue($statuses->contains('perlu_perbaikan_order'));
         $this->assertTrue($statuses->contains('disetujui_kepala_cabang'));
 
-        $it = User::where('email', 'admin')->firstOrFail();
-        $it->role()->permissions()->detach();
-        $this->assertTrue($it->fresh()->hasPermission('notary.portal'));
+        $legal = User::where('email', 'legal')->firstOrFail();
+        $this->assertTrue($legal->hasPermission('payments.pay'));
     }
 
-    public function test_branch_manager_can_approve_pending_order(): void
+    public function test_branch_manager_cannot_approve_pending_order(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $manager = User::where('email', 'pimpinan')->firstOrFail();
         $order = Order::where('order_no', 'DEMO-0003')->firstOrFail();
 
         $this->actingAs($manager)
             ->post(route('orders.approve', $order))
-            ->assertRedirect();
+            ->assertForbidden();
 
-        $this->assertSame('menunggu_verifikasi_notaris', $order->fresh()->status->value);
-        $this->assertNotNull($order->fresh()->sent_to_notary_at);
+        $this->assertSame('menunggu_approval', $order->fresh()->status->value);
+        $this->assertNull($order->fresh()->sent_to_notary_at);
     }
 
-    public function test_only_one_branch_approver_can_approve_an_order(): void
+    public function test_branch_approver_cannot_approve_another_branch_order(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
-        $manager = User::where('email', 'pimpinan')->firstOrFail();
         $operational = User::where('email', 'kadiv')->firstOrFail();
         $order = Order::where('order_no', 'DEMO-0003')->firstOrFail();
 
-        $this->actingAs($manager)
-            ->post(route('orders.approve', $order))
-            ->assertRedirect();
-
         $this->actingAs($operational)
-            ->from(route('orders.show', $order))
-            ->post(route('orders.approve', $order->fresh()))
-            ->assertRedirect()
-            ->assertSessionHas('error', 'Order sudah diproses oleh approver lain. Approval hanya dapat dilakukan satu kali.');
+            ->post(route('orders.approve', $order))
+            ->assertNotFound();
 
-        $freshOrder = $order->fresh();
-        $this->assertSame('menunggu_verifikasi_notaris', $freshOrder->status->value);
-        $this->assertSame($manager->id, $freshOrder->checked_by);
-        $this->assertSame(1, $freshOrder->statusHistories()->where('to_status', 'menunggu_verifikasi_notaris')->count());
+        $this->assertSame('menunggu_approval', $order->fresh()->status->value);
     }
 
-    public function test_handover_is_rejected_before_final_documents_are_validated(): void
+    public function test_handover_route_is_removed(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $legal = User::where('email', 'legal')->firstOrFail();
         $order = Order::where('order_no', 'DEMO-0006')->firstOrFail();
-        $collateral = $order->collaterals()->firstOrFail();
-
         $this->actingAs($legal)
-            ->post(route('orders.handovers.store', $order), [
-                'order_collateral_id' => $collateral->id,
-                'receiver_name' => 'Admin Legal',
-                'method' => 'kurir',
-                'handed_over_at' => now()->toDateString(),
-            ])
-            ->assertStatus(422);
+            ->post("/orders/{$order->id}/handovers")
+            ->assertNotFound();
     }
 
     public function test_assigned_notary_can_accept_received_documents(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $notary = User::where('email', 'notaris')->firstOrFail();
         $order = Order::where('notary_id', $notary->notary_id)
@@ -119,16 +109,22 @@ class WorkflowSeederTest extends TestCase
     public function test_assigned_notary_progress_starts_akta_stage(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $notary = User::where('email', 'notaris')->firstOrFail();
         $order = Order::where('status', 'dokumen_valid')->firstOrFail();
         $order->update(['notary_id' => $notary->notary_id]);
         $collateral = $order->collaterals()->with('jobType.steps')->firstOrFail();
+        $job = $collateral->jobs()->firstOrFail();
+        $step = $collateral->jobType->steps->first()->name;
+        $order->stepFees()->create(['order_collateral_id' => $collateral->id, 'order_collateral_job_id' => $job->id, 'step_name' => $step, 'amount' => 0, 'sort_order' => 1, 'entered_by' => $notary->id]);
+        $order->stepFees()->create(['order_collateral_id' => $collateral->id, 'order_collateral_job_id' => $job->id, 'step_name' => 'Selesai', 'amount' => 0, 'sort_order' => 2, 'entered_by' => $notary->id]);
 
         $this->actingAs($notary)
             ->post(route('notary.orders.progress.store', $order), [
                 'order_collateral_id' => $collateral->id,
-                'status' => $collateral->jobType->steps->first()->name,
+                'order_collateral_job_id' => $job->id,
+                'status' => $step,
                 'catatan' => 'Proses pekerjaan dimulai.',
             ])
             ->assertRedirect();
@@ -136,86 +132,71 @@ class WorkflowSeederTest extends TestCase
         $this->assertSame('proses_akta', $order->fresh()->status->value);
     }
 
-    public function test_legal_can_verify_then_branch_lead_can_approve_invoice(): void
+    public function test_legal_can_settle_generated_billing_once(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
+        Storage::fake('local');
 
-        $order = Order::where('status', 'dokumen_final_diunggah')->firstOrFail();
-        $order->collaterals()->update(['doc_status' => TrackBDocStatus::FinalDivalidasi]);
+        $order = Order::where('status', 'dokumen_final_diunggah')
+            ->whereHas('paymentRequest', fn ($query) => $query->where('status', 'diajukan'))
+            ->firstOrFail();
+        $order->collaterals()->update(['doc_status' => TrackBDocStatus::FinalDivalidasi, 'covernote_end' => now()->addMonth(), 'covernote_status' => 'aktif']);
+        $order->collaterals()->each(fn ($collateral) => $collateral->jobs()->update(['sla_due_at' => now()->addMonth()]));
         $order->update(['risk_flag' => false]);
-        $paymentRequest = $order->paymentRequest()->updateOrCreate([], [
-            'invoice_no' => 'INV-TEST-'.$order->id,
-            'nominal' => $order->nominal,
-            'status' => TrackDPaymentStatus::Diajukan,
-            'requested_at' => now(),
-        ]);
+        $paymentRequest = $order->paymentRequest;
 
         $legal = User::where('email', 'legal')->firstOrFail();
-        $manager = User::where('email', 'pimpinan')->firstOrFail();
-
         $this->actingAs($legal)
-            ->post(route('orders.payment-requests.verify', [$order, $paymentRequest]), [
-                'decision' => 'verify',
+            ->post(route('orders.payment-requests.pay', [$order, $paymentRequest]), [
+                'bukti' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf'),
             ])
             ->assertRedirect();
-        $this->assertSame('diverifikasi_admin', $paymentRequest->fresh()->status->value);
-
-        $this->actingAs($manager)
-            ->post(route('orders.payment-requests.approve', [$order, $paymentRequest]), [
-                'decision' => 'approve',
-            ])
-            ->assertRedirect();
-        $this->assertSame('disetujui', $paymentRequest->fresh()->status->value);
-    }
-
-    public function test_legal_can_record_payment_after_handover_and_close_order(): void
-    {
-        $this->seed(DatabaseSeeder::class);
-
-        $order = Order::where('status', 'dokumen_fisik_diterima')->firstOrFail();
-        $paymentRequest = $order->paymentRequest()->where('status', 'disetujui')->firstOrFail();
-        $legal = User::where('email', 'legal')->firstOrFail();
+        $this->assertSame('dibayar', $paymentRequest->fresh()->status->value);
+        $this->assertSame(1, $paymentRequest->payments()->count());
 
         $this->actingAs($legal)
             ->post(route('orders.payment-requests.pay', [$order, $paymentRequest]), [
-                'paid_at' => now()->toDateString(),
-                'nominal' => $paymentRequest->nominal,
-                'catatan' => 'Pembayaran selesai.',
+                'bukti' => UploadedFile::fake()->create('bukti-lagi.pdf', 10, 'application/pdf'),
             ])
+            ->assertStatus(422);
+        $this->assertSame(1, $paymentRequest->payments()->count());
+    }
+
+    public function test_legal_can_close_paid_order(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
+
+        $order = Order::where('status', 'selesai')->whereHas('paymentRequest', fn ($query) => $query->where('status', 'dibayar'))->firstOrFail();
+        $order->update(['status' => 'dokumen_final_diunggah']);
+        $order->collaterals()->update(['doc_status' => TrackBDocStatus::FinalDivalidasi, 'covernote_end' => now()->addMonth(), 'covernote_status' => 'aktif']);
+        $order->update(['risk_flag' => false]);
+        $legal = User::where('email', 'legal')->firstOrFail();
+
+        $this->actingAs($legal)
+            ->post(route('orders.close', $order))
             ->assertRedirect();
 
-        $this->assertSame('dibayar', $paymentRequest->fresh()->status->value);
-        $this->assertSame('dokumen_fisik_diterima', $order->fresh()->status->value);
+        $this->assertSame('selesai', $order->fresh()->status->value);
 
     }
 
-    public function test_assigned_notary_can_extend_an_existing_covernote(): void
+    public function test_notary_cannot_extend_before_order_covernote_exists(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
 
         $notary = User::where('email', 'notaris')->firstOrFail();
         $order = Order::where('sent_to_notary_at', '!=', null)
             ->whereHas('collaterals', fn ($query) => $query->whereNotNull('covernote_end'))
             ->firstOrFail();
         $order->update(['notary_id' => $notary->notary_id]);
-        $collateral = $order->collaterals()->whereNotNull('covernote_end')->firstOrFail();
-        $newEnd = $collateral->covernote_end->copy()->addDays(30)->toDateString();
-
         $this->actingAs($notary)
-            ->post(route('notary.orders.collaterals.covernote-extensions.store', [$order, $collateral]), [
-                'new_end' => $newEnd,
-                'catatan' => 'Perpanjangan untuk menjaga covernote tetap aktif.',
+            ->post(route('notary.orders.covernote-extensions.store', $order), [
+                'source' => 'generate',
+                'new_end' => now()->addMonth()->toDateString(),
             ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('covernote_extensions', [
-            'order_collateral_id' => $collateral->id,
-            'new_end' => $newEnd.' 00:00:00',
-            'status' => 'menunggu_approval',
-        ]);
-        $this->assertSame(
-            $collateral->covernote_end->toDateString(),
-            $collateral->fresh()->covernote_end->toDateString(),
-        );
+            ->assertStatus(422);
     }
 }

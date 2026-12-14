@@ -6,7 +6,6 @@ use App\Enums\OrderDocumentType;
 use App\Enums\TrackAStatus;
 use App\Enums\TrackBDocStatus;
 use App\Enums\TrackCCovernoteStatus;
-use App\Enums\TrackDPaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentArchive;
 use App\Models\Notary;
@@ -170,9 +169,6 @@ class NotaryPortalController extends Controller
         ]);
 
         $paymentBlockers = $this->paymentBlockers($order);
-        if (! $order->notary_agreement_acknowledged_at) {
-            $paymentBlockers[] = 'PKS notaris harus dibaca dan disetujui sebelum invoice diajukan.';
-        }
         $canAct = $this->canAct($request);
         $covernoteApprovalPending = $order->hasPendingCovernoteApproval();
         $agreement = $order->notaryAgreement ?: DocumentArchive::query()
@@ -221,7 +217,6 @@ class NotaryPortalController extends Controller
             ], true),
             'initialDocumentsComplete' => $initialDocumentsComplete,
             'canViewDocuments' => $canViewDocuments,
-            'canRequestInvoice' => $canAct && ! $covernoteApprovalPending && (bool) $order->notary_agreement_acknowledged_at && in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true) && in_array($order->paymentRequest?->status, [null, TrackDPaymentStatus::DitolakAdmin], true) && $paymentBlockers === [],
             'canAddProgress' => $canAddProgress,
             'canValidateProgress' => $request->user()->hasPermission('documents.validate') && ! $request->user()->notary_id,
             'canRequestAdditionalDocuments' => $canAct && ! $covernoteApprovalPending && $covernoteApprovedStage,
@@ -242,14 +237,10 @@ class NotaryPortalController extends Controller
                 'acknowledged' => (bool) $order->notary_agreement_acknowledged_at,
                 'acknowledged_at' => $order->notary_agreement_acknowledged_at?->format('d M Y H:i'),
             ] : null,
-            'serviceFee' => [
-                'main' => (float) ($order->nominal ?? 0),
-                'steps' => (float) $order->stepFees->sum('amount'),
-                'total' => (float) ($order->nominal ?? 0) + (float) $order->stepFees->sum('amount'),
-            ],
             'stepFees' => $order->stepFees->map(fn (OrderStepFee $fee) => [
                 'id' => $fee->id,
                 'order_collateral_id' => $fee->order_collateral_id,
+                'order_collateral_job_id' => $fee->order_collateral_job_id,
                 'job_type_step_id' => $fee->job_type_step_id,
                 'step_name' => $fee->step_name,
                 'amount' => (float) $fee->amount,
@@ -277,6 +268,7 @@ class NotaryPortalController extends Controller
             'stepFees' => fn ($query) => $query->orderBy('order_collateral_id')->orderBy('sort_order')->orderBy('id'),
             'collaterals.jobType.steps:id,job_type_id,name,sort_order,is_active',
             'collaterals.jobs.jobType:id,name,code',
+            'collaterals.jobs.jobType.steps:id,job_type_id,name,sort_order,is_active',
             'statusHistories' => fn ($query) => $query->latest('created_at'),
         ]);
 
@@ -308,6 +300,7 @@ class NotaryPortalController extends Controller
             'stepFees' => $stepFees->map(fn (OrderStepFee $fee) => [
                 'id' => $fee->id,
                 'order_collateral_id' => $fee->order_collateral_id,
+                'order_collateral_job_id' => $fee->order_collateral_job_id,
                 'job_type_step_id' => $fee->job_type_step_id,
                 'step_name' => $fee->step_name,
                 'amount' => (float) $fee->amount,
@@ -377,6 +370,7 @@ class NotaryPortalController extends Controller
             'fees' => ['required', 'array', 'min:1'],
             'fees.*.id' => ['nullable', 'integer'],
             'fees.*.order_collateral_id' => ['required', 'integer'],
+            'fees.*.order_collateral_job_id' => ['required', 'integer'],
             'fees.*.job_type_step_id' => ['nullable', 'integer'],
             'fees.*.step_name' => ['required', 'string', 'max:255'],
             'fees.*.amount' => ['required', 'numeric', 'min:0'],
@@ -384,11 +378,13 @@ class NotaryPortalController extends Controller
         $submittedFees = collect($data['fees']);
         $submittedFinals = $submittedFees->filter(fn (array $fee): bool => strtolower(trim((string) ($fee['step_name'] ?? ''))) === 'selesai');
         $normalizedFees = $submittedFees->reject(fn (array $fee): bool => strtolower(trim((string) ($fee['step_name'] ?? ''))) === 'selesai')->values();
-        foreach ($order->collaterals()->pluck('id') as $collateralId) {
-            $existingFinal = $submittedFinals->first(fn (array $fee): bool => (int) ($fee['order_collateral_id'] ?? 0) === (int) $collateralId);
+        $jobs = $order->collaterals()->with('jobs')->get()->flatMap->jobs;
+        foreach ($jobs as $job) {
+            $existingFinal = $submittedFinals->first(fn (array $fee): bool => (int) ($fee['order_collateral_job_id'] ?? 0) === (int) $job->id);
             $normalizedFees->push([
                 'id' => $existingFinal['id'] ?? null,
-                'order_collateral_id' => $collateralId,
+                'order_collateral_id' => $job->order_collateral_id,
+                'order_collateral_job_id' => $job->id,
                 'job_type_step_id' => null,
                 'step_name' => 'Selesai',
                 'amount' => 0,
@@ -399,15 +395,17 @@ class NotaryPortalController extends Controller
         DB::transaction(function () use ($request, $order, $data): void {
             $retainedIds = [];
             foreach ($data['fees'] as $index => $fee) {
-                $collateral = $order->collaterals()->with('jobType.steps')->findOrFail($fee['order_collateral_id']);
+                $collateral = $order->collaterals()->findOrFail($fee['order_collateral_id']);
+                $job = $collateral->jobs()->with('jobType.steps')->findOrFail($fee['order_collateral_job_id']);
                 $stepId = $fee['job_type_step_id'] ?? null;
                 if ($stepId !== null) {
-                    $step = $collateral->jobType->steps->firstWhere('id', (int) $stepId);
+                    $step = $job->jobType?->steps->firstWhere('id', (int) $stepId);
                     abort_unless($step && $step->is_active, 422, 'Langkah pekerjaan bawaan tidak valid untuk agunan ini.');
                 }
                 $attributes = [
                     'order_id' => $order->id,
                     'order_collateral_id' => $collateral->id,
+                    'order_collateral_job_id' => $job->id,
                     'job_type_step_id' => $stepId,
                     'step_name' => trim($fee['step_name']),
                     'amount' => $fee['amount'],
@@ -419,7 +417,7 @@ class NotaryPortalController extends Controller
                     $saved->update($attributes);
                 } else {
                     $saved = $stepId !== null
-                        ? $order->stepFees()->where('order_collateral_id', $collateral->id)->where('job_type_step_id', $stepId)->first()
+                        ? $order->stepFees()->where('order_collateral_job_id', $job->id)->where('job_type_step_id', $stepId)->first()
                         : null;
                     if ($saved) {
                         $saved->update($attributes);
@@ -586,8 +584,8 @@ class NotaryPortalController extends Controller
         abort_unless(in_array($order->status, [TrackAStatus::PersiapanPekerjaan, TrackAStatus::PerbaikanCovernote], true), 422, 'Pengajuan biaya dan covernote belum tersedia pada tahap ini.');
         abort_unless($order->notary_agreement_acknowledged_at, 422, 'Baca dan setujui PKS terlebih dahulu.');
 
-        $order->load(['collaterals.jobType.steps', 'stepFees']);
-        abort_unless($order->collaterals->every(fn ($collateral) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_id === $collateral->id)), 422, 'Tambahkan minimal satu langkah untuk setiap agunan.');
+        $order->load(['collaterals.jobs', 'collaterals.jobType.steps', 'stepFees']);
+        abort_unless($order->collaterals->flatMap->jobs->every(fn ($job) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_job_id === $job->id)), 422, 'Tambahkan minimal satu langkah untuk setiap pekerjaan.');
         abort_unless($order->stepFees->every(fn (OrderStepFee $fee) => filled($fee->step_name)), 422, 'Nama langkah pekerjaan belum lengkap.');
         abort_unless($order->covernote_start !== null && $order->covernote_end !== null && filled($order->covernote_file_path), 422, 'Buat covernote order terlebih dahulu.');
 
@@ -616,8 +614,8 @@ class NotaryPortalController extends Controller
         if ($order->status === TrackAStatus::MenungguApprovalCovernoteKepalaCabang) {
             abort_unless(in_array($request->user()->roleCode(), ['kabid_ops_cabang', 'kadiv_ops_pusat'], true), 403);
         }
-        $order->load(['collaterals.jobs', 'collaterals.jobType.steps', 'stepFees']);
-        abort_unless($order->collaterals->every(fn ($collateral) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_id === $collateral->id)), 422, 'Biaya belum lengkap untuk setiap agunan.');
+        $order->load(['collaterals.jobs.jobType.steps', 'collaterals.jobType.steps', 'stepFees']);
+        abort_unless($order->collaterals->flatMap->jobs->every(fn ($job) => $order->stepFees->contains(fn (OrderStepFee $fee) => $fee->order_collateral_job_id === $job->id)), 422, 'Biaya belum lengkap untuk setiap pekerjaan.');
         abort_unless($order->stepFees->every(fn (OrderStepFee $fee) => filled($fee->step_name)), 422, 'Nama langkah pekerjaan belum lengkap.');
         $jobs = $order->collaterals->flatMap->jobs;
         abort_unless($jobs->isNotEmpty() && $jobs->every(fn ($job) => $job->sla_days !== null), 422, 'SLA belum tersedia untuk seluruh pekerjaan.');
@@ -822,7 +820,7 @@ class NotaryPortalController extends Controller
         $collateral = $order->collaterals()->findOrFail($data['order_collateral_id']);
         $job = $collateral->jobs()->findOrFail($data['order_collateral_job_id']);
         $stepNames = $order->stepFees()
-            ->where('order_collateral_id', $collateral->id)
+            ->where('order_collateral_job_id', $job->id)
             ->orderBy('sort_order')
             ->orderBy('id')
             ->pluck('step_name')
@@ -1023,17 +1021,16 @@ class NotaryPortalController extends Controller
         $order->loadMissing('stepFees');
 
         return $order->collaterals->every(function ($collateral) use ($order) {
-            $stepNames = $order->stepFees
-                ->where('order_collateral_id', $collateral->id)
-                ->sortBy(fn (OrderStepFee $fee) => [$fee->sort_order, $fee->id])
-                ->pluck('step_name')
-                ->filter()
-                ->values();
-            if ($stepNames->isEmpty() || $collateral->jobs->isEmpty()) {
+            if ($collateral->jobs->isEmpty()) {
                 return false;
             }
 
-            return $collateral->jobs->every(function ($job) use ($stepNames) {
+            return $collateral->jobs->every(function ($job) use ($order) {
+                $stepNames = $order->stepFees->where('order_collateral_job_id', $job->id)
+                    ->sortBy(fn (OrderStepFee $fee) => [$fee->sort_order, $fee->id])->pluck('step_name')->filter()->values();
+                if ($stepNames->isEmpty()) {
+                    return false;
+                }
                 $completed = $job->progress
                     ->whereNotNull('completed_at')
                     ->pluck('status')

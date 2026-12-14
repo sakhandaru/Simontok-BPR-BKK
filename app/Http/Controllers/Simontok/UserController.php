@@ -221,8 +221,6 @@ class UserController extends Controller
             ['table' => 'order_revisions', 'column' => 'fixed_by', 'label' => 'penyelesaian revisi'],
             ['table' => 'order_documents', 'column' => 'uploaded_by', 'label' => 'dokumen order'],
             ['table' => 'order_documents', 'column' => 'validated_by', 'label' => 'validasi dokumen'],
-            ['table' => 'order_handovers', 'column' => 'maker_id', 'label' => 'serah terima dokumen'],
-            ['table' => 'order_handovers', 'column' => 'checked_by', 'label' => 'pemeriksaan serah terima'],
             ['table' => 'document_requests', 'column' => 'requested_by', 'label' => 'permintaan dokumen'],
             ['table' => 'document_requests', 'column' => 'fulfilled_by', 'label' => 'pemenuhan dokumen'],
             ['table' => 'payment_requests', 'column' => 'verified_by', 'label' => 'verifikasi pembayaran'],

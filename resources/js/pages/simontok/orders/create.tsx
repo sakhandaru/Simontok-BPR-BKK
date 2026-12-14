@@ -67,7 +67,7 @@ export default function OrdersCreate({ branches, notaries, jobTypes, collateralT
             setData('core_account_id', account.account_id);
             setData('customer_name', account.customer_name);
             setData('no_rekening', account.account_number);
-            setData('tgl_realisasi', account.credit.realization_date?.slice(0, 10) ?? '');
+            setData('tgl_realisasi', (account.credit.realization_date ?? result.credit.realization_date)?.slice(0, 10) ?? '');
             setData('plafon', account.credit.loan_amount === null ? '' : String(account.credit.loan_amount).replace(/\.00$/, ''));
             if (branch) setData('branch_id', String(branch.id));
             setData('collaterals', account.collaterals.length > 0

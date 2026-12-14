@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderStepFee extends Model
 {
-    protected $fillable = ['order_id', 'order_collateral_id', 'job_type_step_id', 'step_name', 'amount', 'sort_order', 'entered_by'];
+    protected $fillable = ['order_id', 'order_collateral_id', 'order_collateral_job_id', 'job_type_step_id', 'step_name', 'amount', 'sort_order', 'entered_by'];
 
     protected function casts(): array
     {
@@ -22,6 +22,11 @@ class OrderStepFee extends Model
     public function collateral(): BelongsTo
     {
         return $this->belongsTo(OrderCollateral::class, 'order_collateral_id');
+    }
+
+    public function job(): BelongsTo
+    {
+        return $this->belongsTo(OrderCollateralJob::class, 'order_collateral_job_id');
     }
 
     public function step(): BelongsTo

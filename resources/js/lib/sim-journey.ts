@@ -5,8 +5,7 @@ export const orderJourneyStages: JourneyStage[] = [
     { label: 'Persetujuan cabang', keys: ['diajukan', 'menunggu_approval', 'disetujui_kepala_cabang'] },
     { label: 'Verifikasi notaris', keys: ['menunggu_verifikasi_notaris', 'perbaikan_dokumen', 'perlu_pengalihan_notaris'] },
     { label: 'Persiapan & proses pekerjaan', keys: ['persiapan_pekerjaan', 'menunggu_approval_covernote', 'menunggu_approval_covernote_kepala_cabang', 'perbaikan_covernote', 'covernote_disetujui', 'dokumen_valid', 'proses_akta', 'proses_bpn_samsat'] },
-    { label: 'Dokumen final', keys: ['draft_diunggah', 'menunggu_validasi_bpr', 'dokumen_final_diunggah'] },
-    { label: 'Fisik & pembayaran', keys: ['dokumen_fisik_diterima'] },
+    { label: 'Dokumen final', keys: ['draft_diunggah', 'menunggu_validasi_bpr', 'dokumen_final_diunggah', 'dokumen_fisik_diterima'] },
     { label: 'Selesai', keys: ['selesai'] },
 ];
 

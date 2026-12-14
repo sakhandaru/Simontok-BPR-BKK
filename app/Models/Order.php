@@ -134,11 +134,6 @@ class Order extends Model
         return $this->hasMany(DocumentRequest::class);
     }
 
-    public function handovers(): HasMany
-    {
-        return $this->hasMany(OrderHandover::class);
-    }
-
     public function paymentRequest(): HasOne
     {
         return $this->hasOne(PaymentRequest::class);

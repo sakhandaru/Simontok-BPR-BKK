@@ -15,8 +15,8 @@ enum TrackDPaymentStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::BelumAjuan => 'Belum diajukan',
-            self::Diajukan => 'Diajukan',
+            self::BelumAjuan => 'Belum ada tagihan',
+            self::Diajukan => 'Menunggu pemeriksaan',
             self::DiverifikasiAdmin => 'Diverifikasi admin',
             self::Disetujui => 'Disetujui',
             self::Dibayar => 'Dibayar',

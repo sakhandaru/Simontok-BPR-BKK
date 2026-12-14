@@ -64,8 +64,8 @@ const docLabels: Record<string, string> = {
     final_divalidasi: 'Final divalidasi',
 };
 
-const paymentHrefs = ['/orders?payment=requested', '/orders?payment=verified', '/orders?payment=approved', '/orders?payment=paid'];
-const paymentColors = ['var(--status-warning)', 'var(--status-info)', 'var(--status-success)', 'var(--track-success)'];
+const paymentHrefs = ['/orders?payment=requested', '/orders?payment=paid'];
+const paymentColors = ['var(--status-warning)', 'var(--track-success)'];
 
 const ageParams: Record<string, string> = { '0-7': '0-7', '8-14': '8-14', '15-30': '15-30', '>30': 'gt-30' };
 
@@ -90,7 +90,6 @@ export default function Dashboard({
         overdue_sla: number;
         due_soon_sla: number;
         expired_covernotes: number;
-        pending_handovers: number;
         pending_final_validation: number;
         total_orders: number;
         completion_rate: number;
@@ -100,7 +99,7 @@ export default function Dashboard({
     };
     workflow: WorkflowRow[];
     deltas: { active: Delta; completed: Delta; period: string };
-    riskItems: { overdueSla: RiskItem[]; expiredCovernotes: RiskItem[]; pendingHandovers: RiskItem[] };
+    riskItems: { overdueSla: RiskItem[]; expiredCovernotes: RiskItem[] };
     notaryPerformance: NotaryRow[];
     branchMonitoring: BranchRow[];
     recentOrders: RecentRow[];
@@ -124,7 +123,6 @@ export default function Dashboard({
     const orderGroups = [
         { key: 'sla', title: 'SLA terlambat', count: stats.overdue_sla, items: riskItems.overdueSla, href: '/orders?sla=overdue', due: (item: RiskItem) => item.sla_due_at, note: (item: RiskItem) => item.job_type ?? '-', danger: true },
         { key: 'covernote', title: 'Covernote kedaluwarsa', count: stats.expired_covernotes, items: riskItems.expiredCovernotes, href: '/orders?covernote=expired', due: (item: RiskItem) => item.covernote_end, note: (item: RiskItem) => item.job_type ?? '-', danger: true },
-        { key: 'handover', title: 'Handover belum tercatat', count: stats.pending_handovers, items: riskItems.pendingHandovers, href: '/orders?handover=pending', due: () => 'Menunggu handover', note: (item: RiskItem) => (item.doc_status ? (docLabels[item.doc_status] ?? item.doc_status) : '-'), danger: false },
     ].filter((group) => group.count > 0);
 
     return (
@@ -229,7 +227,7 @@ export default function Dashboard({
                         subtitle="Pekerjaan prioritas hari ini, paling mendesak di urutan atas."
                     >
                         {orderGroups.length === 0 ? (
-                            <SimEmptyState title="Tidak ada antrian tindakan" description="SLA, covernote, dan handover order aktif saat ini aman." />
+                            <SimEmptyState title="Tidak ada antrian tindakan" description="SLA dan covernote order aktif saat ini aman." />
                         ) : (
                             <div>
                                 {orderGroups.map((group) => (
@@ -286,7 +284,6 @@ export default function Dashboard({
                             <ControlRow label="SLA terlambat" value={stats.overdue_sla} tone={stats.overdue_sla > 0 ? 'danger' : 'neutral'} href={canOrders ? '/orders?sla=overdue' : undefined} />
                             <ControlRow label="SLA mendekati batas (H-7)" value={stats.due_soon_sla} tone={stats.due_soon_sla > 0 ? 'warning' : 'neutral'} href={canOrders ? '/orders?sla=due_soon' : undefined} />
                             <ControlRow label="Covernote kedaluwarsa" value={stats.expired_covernotes} tone={stats.expired_covernotes > 0 ? 'danger' : 'neutral'} href={canOrders ? '/orders?covernote=expired' : undefined} />
-                            <ControlRow label="Handover belum tercatat" value={stats.pending_handovers} tone={stats.pending_handovers > 0 ? 'warning' : 'neutral'} href={canOrders ? '/orders?handover=pending' : undefined} />
                         </div>
                         <div className="mt-auto border-t border-border p-4">
                             <p className="text-sm font-semibold">Jatuh tempo covernote</p>
@@ -364,9 +361,9 @@ export default function Dashboard({
                         )}
                     </Panel>
 
-                    <Panel className="lg:col-span-5" title="Funnel pembayaran" subtitle="Posisi invoice dari diajukan sampai dibayar.">
+                    <Panel className="lg:col-span-5" title="Pembayaran" subtitle="Rincian tagihan yang menunggu pemeriksaan dan pembayaran tercatat.">
                         {!funnelHasData ? (
-                            <SimEmptyState title="Belum ada invoice" description="Invoice akan muncul di sini setelah diajukan notaris." />
+                            <SimEmptyState title="Belum ada tagihan" description="Tagihan dibuat otomatis setelah dokumen final tervalidasi." />
                         ) : (
                             <div className="flex min-h-[23.25rem] flex-col items-center justify-center p-4">
                                 <ChartContainer config={{ total: { label: 'Pembayaran', color: 'var(--status-info)' } }} className="aspect-square h-52 w-full max-w-xs">

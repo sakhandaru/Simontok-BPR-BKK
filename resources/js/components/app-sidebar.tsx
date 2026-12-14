@@ -68,7 +68,7 @@ export function AppSidebar() {
     const { auth } = usePage<{ auth: { user?: { notary_id?: number | null }; permissions?: string[] } }>().props;
     const can = (permission: string) => auth.permissions?.includes(permission) ?? false;
     const isNotary = Boolean(auth.user?.notary_id);
-    const canWorkQueue = ['orders.approve', 'documents.validate', 'covernotes.approve', 'payments.verify', 'payments.approve', 'handovers.manage', 'orders.manage'].some(can);
+    const canWorkQueue = ['orders.approve', 'documents.validate', 'covernotes.approve', 'payments.pay', 'orders.manage'].some(can);
     const canGoBack = useCanGoBack();
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const operations = isNotary

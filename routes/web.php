@@ -16,7 +16,6 @@ use App\Http\Controllers\Simontok\NotaryPortalController;
 use App\Http\Controllers\Simontok\NotificationController;
 use App\Http\Controllers\Simontok\OrderController;
 use App\Http\Controllers\Simontok\OrderDocumentController;
-use App\Http\Controllers\Simontok\OrderHandoverController;
 use App\Http\Controllers\Simontok\OrderTrackingController;
 use App\Http\Controllers\Simontok\PaymentRequestController;
 use App\Http\Controllers\Simontok\ReportController;
@@ -61,9 +60,6 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:documents.validate')->post('orders/{order}/progress/{progress}/validate', [NotaryPortalController::class, 'validateProgress'])->name('orders.progress.validate');
     Route::middleware('permission:documents.validate')->post('orders/{order}/documents/validate-final-batch', [OrderDocumentController::class, 'validateFinalBatch'])->name('orders.documents.validate-final-batch');
     Route::middleware('permission:documents.validate')->post('orders/{order}/documents/{document}/return-final-revision', [OrderDocumentController::class, 'returnFinalRevision'])->name('orders.documents.return-final-revision');
-    Route::middleware('permission:handovers.manage')->post('orders/{order}/handovers', [OrderHandoverController::class, 'store'])->name('orders.handovers.store');
-    Route::middleware('permission:payments.verify')->post('orders/{order}/payment-requests/{paymentRequest}/verify', [PaymentRequestController::class, 'verify'])->name('orders.payment-requests.verify');
-    Route::middleware('permission:payments.approve')->post('orders/{order}/payment-requests/{paymentRequest}/approve', [PaymentRequestController::class, 'approve'])->name('orders.payment-requests.approve');
     Route::middleware('permission:payments.pay')->post('orders/{order}/payment-requests/{paymentRequest}/pay', [PaymentRequestController::class, 'pay'])->name('orders.payment-requests.pay');
     Route::middleware('permission:covernotes.manage')->group(function () {
         Route::post('orders/{order}/covernotes/refresh-risk', [CovernoteController::class, 'refreshRisk'])->name('orders.covernotes.refresh-risk');
@@ -134,7 +130,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('notary/orders/{order}/progress', [NotaryPortalController::class, 'storeProgress'])->name('notary.orders.progress.store');
             Route::post('notary/orders/{order}/documents', [OrderDocumentController::class, 'store'])->name('notary.orders.documents.store');
             Route::post('notary/orders/{order}/documents/submit-final', [OrderDocumentController::class, 'submitFinal'])->name('notary.orders.documents.submit-final');
-            Route::post('notary/orders/{order}/payment-requests', [PaymentRequestController::class, 'store'])->name('notary.orders.payment-requests.store');
             Route::post('notary/orders/{order}/covernote-extensions', [CovernoteController::class, 'extend'])->name('notary.orders.covernote-extensions.store');
         });
         Route::get('notary/orders/{order}/documents/{document}/download', [OrderDocumentController::class, 'download'])->name('notary.orders.documents.download');

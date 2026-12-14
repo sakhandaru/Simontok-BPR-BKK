@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Arah desain SIMONTOK. Dibaca sebelum kerja UI/visual, lalu difilter antislop.
+Arah desain SIMONTOK. Dibaca sebelum kerja UI/visual.
 Oleh: pemilik arah (dijawab 2026-10-13). Perubahan arah dilakukan di sini lewat diskusi, bukan ditambah diam-diam saat build.
 
 ## Identitas
@@ -44,7 +44,7 @@ Targetnya adalah **vibe control panel modern**: padat, fokus, tenang, dan terasa
 - Sidebar navigasi yang ringkas dengan kelompok menu yang jelas dan state aktif yang terlihat.
 - Topbar sederhana untuk konteks halaman, pencarian, filter, notifikasi, dan akun.
 - Konten utama memakai lebar efektif yang besar, dengan judul halaman singkat dan aksi utama di sisi kanan.
-- Tabel dan daftar menjadi pola utama untuk order, dokumen, invoice, progres, dan notifikasi.
+- Tabel dan daftar menjadi pola utama untuk order, dokumen, tagihan, progres, dan notifikasi.
 - Baris data rapat tetapi tetap nyaman dibaca, dengan separator tipis dan hover state yang halus.
 - Search, filter, sort, dan view switcher ditempatkan dekat daftar, bukan disembunyikan di halaman lain.
 - Status menggunakan titik, badge, atau label kecil yang informatif; tidak menggunakan ilustrasi dekoratif.
@@ -56,7 +56,7 @@ Targetnya adalah **vibe control panel modern**: padat, fokus, tenang, dan terasa
 
 - Tidak menyalin logo, nama, ikon khusus, copywriting, URL, struktur menu, atau layout Vercel secara satu banding satu.
 - Tidak memakai bingkai hijau, dekorasi neon, atau elemen promosi dari referensi.
-- Tidak membuat dashboard proyek/deployment; struktur harus mengikuti order, agunan, dokumen, covernote, progres, handover, dan pembayaran.
+- Tidak membuat dashboard proyek/deployment; struktur harus mengikuti order, agunan, dokumen, covernote, progres, tagihan, dan pembayaran.
 - Tidak mengubah semua informasi menjadi kartu. Tabel, timeline, form, dan panel tetap dipilih berdasarkan tugasnya.
 
 ### Komposisi layar
@@ -127,7 +127,7 @@ Halaman detail order menggunakan urutan kerja berikut:
 2. Journey pengajuan dengan tahap aktif dan tahap berikutnya.
 3. Aksi yang tersedia pada tahap aktif.
 4. Ringkasan agunan dan dokumen.
-5. Covernote, progres, invoice, handover, dan pembayaran sesuai kesiapan tahap.
+5. Covernote, progres, tagihan, dan pembayaran sesuai kesiapan tahap.
 6. Riwayat status dan audit sebagai informasi pendukung.
 
 Panel tidak boleh menampilkan form yang belum dapat digunakan. Jika sebuah tahap tertahan, tampilkan satu alasan yang jelas dan tindakan yang dapat membuka tahap tersebut.
@@ -153,15 +153,15 @@ UI mengikuti aturan bisnis berikut:
 - Dokumen tambahan baru dapat diminta setelah covernote disetujui.
 - Langkah progres diselesaikan berurutan. Langkah terakhir wajib menyertakan dokumen final.
 - Upload dokumen final otomatis mengajukan paket untuk validasi Admin Legal setelah seluruh agunan lengkap.
-- Invoice diajukan setelah dokumen final tervalidasi.
-- Bukti pembayaran hanya dapat diunggah setelah handover dokumen fisik tercatat.
+- Tagihan terbentuk otomatis setelah dokumen final tervalidasi.
+- Admin Legal memeriksa tagihan dan mencatat pembayaran beserta bukti transaksinya dalam satu langkah.
 - Order hanya menjadi selesai setelah pembayaran tercatat dan Admin Legal menutup order.
 
 ## Form, Feedback, dan Responsif
 
 - Form padat memakai grid dua kolom di desktop dan satu kolom di layar kecil.
 - Label berada di atas field. Placeholder hanya memberi contoh, bukan menggantikan label.
-- Tombol utama memakai kata kerja yang spesifik: `Terima dokumen`, `Ajukan covernote`, `Catat handover`, `Upload bukti pembayaran`, `Tutup order`.
+- Tombol utama memakai kata kerja yang spesifik: `Terima dokumen`, `Ajukan covernote`, `Setujui tagihan & catat pembayaran`, `Tutup order`.
 - Tombol destruktif memerlukan alasan atau konfirmasi yang relevan.
 - Toast sukses singkat menyebut hasil tindakan. Toast error menyebut penyebab dan tindakan pemulihan.
 - Modal dipakai untuk pekerjaan terfokus seperti input atau review dokumen. Modal harus memiliki preview, judul jelas, footer tetap, dan dapat ditutup dengan keyboard.
@@ -182,8 +182,8 @@ Referensi dashboard modern dipakai terutama untuk rasa penggunaan: cepat, tenang
 
 ### UX berbasis role
 
-- Admin Legal berfokus pada validasi, review dokumen, permintaan dokumen, verifikasi invoice, dan pencatatan bukti pembayaran.
-- Notaris berfokus pada penerimaan order, covernote, progres, dokumen final, permintaan dokumen tambahan, dan invoice.
+- Admin Legal berfokus pada validasi, review dokumen, permintaan dokumen, pemeriksaan tagihan, pencatatan pembayaran, dan penutupan order.
+- Notaris berfokus pada penerimaan order, covernote, progres, dokumen final, dan permintaan dokumen tambahan.
 - Pimpinan Cabang berfokus pada keputusan yang memang menjadi kewenangannya, dengan akses review terhadap dokumen dan catatan relevan.
 - Setiap role melihat istilah, aksi, dan informasi yang sesuai dengan tanggung jawabnya. Jangan menampilkan kontrol yang tidak dapat dipakai.
 - Status menjadi sumber kebenaran tunggal. Badge, timeline, tombol, notifikasi, dan ringkasan harus membaca state yang sama.
@@ -226,10 +226,10 @@ Dashboard adalah pusat pemantauan operasional Admin Legal atau admin utama. Isin
    Menampilkan order aktif, order yang perlu perhatian, order selesai, dan persentase dokumen final tervalidasi. Setiap KPI dapat dibuka untuk melihat daftar terkait.
 
 3. **Antrian tindakan**
-   Menampilkan pekerjaan prioritas seperti SLA terlambat, covernote kedaluwarsa, dan dokumen fisik yang belum dihandover. Setiap baris mengarah langsung ke detail order.
+   Menampilkan pekerjaan prioritas seperti SLA terlambat, covernote kedaluwarsa, tagihan yang menunggu pemeriksaan, dan order yang siap ditutup. Setiap baris mengarah langsung ke detail order.
 
 4. **Kontrol harian**
-   Menampilkan jumlah SLA terlambat, SLA yang mendekati batas, covernote kedaluwarsa, dan handover yang belum tercatat.
+   Menampilkan jumlah SLA terlambat, SLA yang mendekati batas, covernote kedaluwarsa, dan tagihan yang menunggu pemeriksaan.
 
 5. **Performa cabang**
    Menampilkan total order, order aktif, dan jumlah risiko per cabang. Tujuannya membantu admin melihat cabang yang memiliki beban atau risiko paling tinggi.
@@ -244,7 +244,7 @@ Dashboard adalah pusat pemantauan operasional Admin Legal atau admin utama. Isin
    Menampilkan tren delapan minggu untuk order masuk, order selesai, dan order berisiko.
 
 9. **Funnel pembayaran**
-   Menampilkan posisi invoice dari diajukan, diverifikasi, disetujui, sampai dibayar.
+   Menampilkan tagihan yang menunggu pemeriksaan serta pembayaran yang sudah dicatat.
 
 10. **Order terbaru**
     Menampilkan aktivitas order terakhir dengan nomor order, nasabah, dan statusnya.

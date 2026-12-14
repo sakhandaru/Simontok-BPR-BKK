@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
-import { RupiahInput } from '@/components/rupiah-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -50,7 +49,6 @@ export default function NotaryOrdersShow({
     canReview,
     initialDocumentsComplete,
     canViewDocuments,
-    canRequestInvoice,
     canAddProgress,
     canSubmitFinal,
     canRequestAdditionalDocuments,
@@ -59,14 +57,12 @@ export default function NotaryOrdersShow({
     covernoteApprovalPending,
     paymentBlockers,
     agreement,
-    serviceFee,
     stepFees,
 }: {
     order: any;
     canReview: boolean;
     initialDocumentsComplete: boolean;
     canViewDocuments: boolean;
-    canRequestInvoice: boolean;
     canAddProgress: boolean;
     canSubmitFinal: boolean;
     canRequestAdditionalDocuments: boolean;
@@ -75,7 +71,6 @@ export default function NotaryOrdersShow({
     covernoteApprovalPending: boolean;
     paymentBlockers: string[];
     agreement: any | null;
-    serviceFee: { main: number; steps: number; total: number };
     stepFees: any[];
 }) {
     const [revisionOpen, setRevisionOpen] = useState(false);
@@ -90,20 +85,18 @@ export default function NotaryOrdersShow({
         .filter((extension: any) => extension.status === 'ditolak')
         .sort((left: any, right: any) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')))[0];
     const progressOptions = useMemo(() => Object.fromEntries(
-        order.collaterals.flatMap((collateral: any) => {
+        order.collaterals.flatMap((collateral: any) => (collateral.jobs ?? []).map((job: any) => {
             const savedSteps = stepFees
-                .filter((fee: any) => Number(fee.order_collateral_id) === Number(collateral.id))
+                .filter((fee: any) => Number(fee.order_collateral_job_id) === Number(job.id))
                 .sort((left: any, right: any) => Number(left.sort_order ?? 0) - Number(right.sort_order ?? 0))
                 .map((fee: any) => fee.step_name)
                 .filter(Boolean);
-            const fallbackSteps = collateral.jobs?.[0]?.job_type?.steps
+            const fallbackSteps = job.job_type?.steps
                 ?.filter((step: any) => step.is_active !== false)
                 ?.sort((left: any, right: any) => Number(left.sort_order ?? 0) - Number(right.sort_order ?? 0))
                 ?.map((step: any) => step.name) ?? [];
-            const steps = savedSteps.length > 0 ? savedSteps : fallbackSteps;
-
-            return (collateral.jobs ?? []).map((job: any) => [job.id, steps]);
-        }),
+            return [job.id, savedSteps.length > 0 ? savedSteps : fallbackSteps];
+        })),
     ), [order.collaterals, stepFees]);
 
     const revision = useForm({ order_collateral_id: '', alasan: '' });
@@ -115,12 +108,6 @@ export default function NotaryOrdersShow({
         catatan: '',
         evidence: null as File | null,
         final_documents: [] as File[],
-    });
-    const invoice = useForm({
-        invoice_no: '',
-        nominal: serviceFee.total,
-        skema_pembayaran: order.skema_pembayaran ?? '',
-        catatan_notaris: '',
     });
     const covernote = useForm({
         source: 'generate',
@@ -251,13 +238,6 @@ export default function NotaryOrdersShow({
             {},
             { preserveScroll: true },
         );
-    const submitInvoice = (event: FormEvent) => {
-        event.preventDefault();
-        invoice.transform((data) => ({ ...data, nominal: serviceFee.total }));
-        invoice.post(`/notary/orders/${order.id}/payment-requests`, {
-            preserveScroll: true,
-        });
-    };
     const submitCovernote = (event: FormEvent) => {
         event.preventDefault();
         covernote.post(`/notary/orders/${order.id}/covernote-extensions`, {
@@ -362,201 +342,55 @@ export default function NotaryOrdersShow({
                     </div>
                 </section>
 
-                {canViewDocuments && (order.payment_request || canRequestInvoice) && (
+                {canViewDocuments && order.payment_request && (
                     <section className="sim-panel overflow-hidden">
                         <div className="sim-panel-header">
-                            <h2 className="font-medium">Invoice</h2>
+                            <h2 className="font-medium">Rincian tagihan</h2>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Invoice diajukan setelah seluruh dokumen final
-                                divalidasi BPR dan covernote aman.
+                                Tagihan dibuat otomatis setelah seluruh dokumen final tervalidasi. Admin Legal memeriksa dan mencatat pembayaran.
                             </p>
                         </div>
-                        <div className="grid gap-4 p-4 lg:grid-cols-[1fr_1fr]">
-                            <div className="grid gap-3 text-sm">
+                        <div className="grid gap-4 p-4">
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Status pembayaran
-                                    </div>
+                                    <div className="text-sm text-muted-foreground">Status pembayaran</div>
                                     <div className="mt-1">
                                         <SimStatusBadge
-                                            label={paymentStatusLabel(
-                                                order.payment_request?.status,
-                                            )}
-                                            tone={toneForStatus(
-                                                statusValue(
-                                                    order.payment_request?.status,
-                                                ),
-                                            )}
+                                            label={paymentStatusLabel(order.payment_request.status)}
+                                            tone={toneForStatus(statusValue(order.payment_request.status))}
                                         />
                                     </div>
                                 </div>
-                                <Info
-                                    label="Nomor invoice"
-                                    value={order.payment_request?.invoice_no}
-                                />
-                                <Info
-                                    label="Nominal invoice"
-                                    value={money(
-                                        order.payment_request?.nominal,
-                                    )}
-                                />
-                                <Info
-                                    label="Catatan notaris"
-                                    value={order.payment_request?.catatan_notaris}
-                                />
-                                {order.payment_request?.catatan_verifikasi && (
-                                    <Info
-                                        label="Catatan Admin Legal"
-                                        value={order.payment_request.catatan_verifikasi}
-                                    />
-                                )}
-                                {statusValue(order.payment_request?.status) ===
-                                    'ditolak_admin' && (
-                                    <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 sm:col-span-2">
-                                        <div className="font-medium text-destructive">
-                                            Invoice ditolak Admin Legal
-                                        </div>
-                                        <p className="mt-1 text-sm text-foreground">
-                                            Alasan:{' '}
-                                            {order.payment_request?.catatan_verifikasi ||
-                                                'Alasan penolakan belum tersedia.'}
-                                        </p>
-                                        <p className="mt-1 text-sm text-muted-foreground">
-                                            Perbaiki invoice, lalu ajukan ulang.
-                                        </p>
-                                    </div>
-                                )}
-                                {paymentBlockers.length > 0 &&
-                                    !order.payment_request && (
-                                        <div className="rounded-md border bg-muted/30 p-3">
-                                            <div className="font-medium">
-                                                Belum bisa diajukan
-                                            </div>
-                                            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-                                                {paymentBlockers.map((item) => (
-                                                    <li key={item}>{item}</li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    )}
+                                <Info label="Total tagihan" value={money(order.payment_request.nominal)} />
+                                <Info label="Skema pembayaran" value={order.payment_request.skema_pembayaran ?? order.skema_pembayaran} />
+                                <Info label="Dibuat" value={dateOnly(order.payment_request.requested_at)} />
                             </div>
-
-                            {canRequestInvoice && (
-                                <form
-                                    onSubmit={submitInvoice}
-                                    className="grid gap-3 rounded-md border p-3"
-                                >
-                                    <div className="font-medium">
-                                        {statusValue(order.payment_request?.status) === 'ditolak_admin'
-                                            ? 'Ajukan ulang invoice'
-                                            : 'Ajukan invoice'}
-                                    </div>
-                                    <Input
-                                        placeholder="Nomor invoice"
-                                        value={invoice.data.invoice_no}
-                                        onChange={(e) =>
-                                            invoice.setData(
-                                                'invoice_no',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                    <div className="grid gap-1">
-                                        <Label>Total jasa</Label>
-                                        <RupiahInput
-                                            min="1"
-                                            value={serviceFee.total}
-                                            readOnly
-                                            aria-readonly="true"
-                                            onChange={() => undefined}
-                                        />
-                                        <p className="text-xs text-muted-foreground">
-                                            Harga utama ditambah seluruh biaya langkah pekerjaan.
-                                        </p>
-                                    </div>
-                                    <div className="grid gap-1">
-                                        <Label>Skema pembayaran</Label>
-                                        <Input
-                                            value={order.skema_pembayaran ?? ''}
-                                            readOnly
-                                            aria-readonly="true"
-                                        />
-                                        {order.skema_pembayaran ? (
-                                            <p className="text-xs text-muted-foreground">
-                                                Mengikuti skema pembayaran pada order.
-                                            </p>
-                                        ) : (
-                                            <p className="text-sm text-amber-700 dark:text-amber-300">
-                                                Skema belum diatur pada order. Hubungi Admin Legal untuk melengkapinya.
-                                            </p>
-                                        )}
-                                        <InputError message={invoice.errors.skema_pembayaran} />
-                                    </div>
-                                    <textarea
-                                        className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
-                                        value={invoice.data.catatan_notaris}
-                                        onChange={(e) =>
-                                            invoice.setData(
-                                                'catatan_notaris',
-                                                e.target.value,
-                                            )
-                                        }
-                                        placeholder="Catatan notaris — tulis rekening tujuan pembayaran jika diperlukan"
-                                    />
-                                    <InputError
-                                        message={
-                                            (invoice.errors as any).invoice ||
-                                            invoice.errors.nominal
-                                        }
-                                    />
-                                    <Button
-                                        className="w-fit"
-                                        disabled={invoice.processing || !order.skema_pembayaran}
-                                    >
-                                        <Send className="size-4" />
-                                        Ajukan invoice
-                                    </Button>
-                                </form>
+                            {paymentBlockers.length > 0 && statusValue(order.payment_request.status) !== 'dibayar' && (
+                                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                                    <div className="font-medium">Pembayaran menunggu penyelesaian kendala</div>
+                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+                                        {paymentBlockers.map((item) => <li key={item}>{item}</li>)}
+                                    </ul>
+                                </div>
                             )}
                         </div>
-                        {order.payment_request?.payments?.length > 0 && (
+                        {order.payment_request.payments?.length > 0 && (
                             <div className="border-t px-4 py-3">
-                                <div className="font-medium">
-                                    Bukti pelunasan
-                                </div>
+                                <div className="font-medium">Bukti transaksi</div>
                                 <div className="mt-3 divide-y rounded-md border">
-                                    {order.payment_request.payments.map(
-                                        (payment: any) => (
-                                            <div
-                                                key={payment.id}
-                                                className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between"
-                                            >
-                                                <div>
-                                                    <div>
-                                                        {dateOnly(
-                                                            payment.paid_at,
-                                                        )}{' '}
-                                                        -{' '}
-                                                        {money(payment.nominal)}
-                                                    </div>
-                                                    <div className="text-muted-foreground">
-                                                        {payment.catatan ?? '-'}
-                                                    </div>
-                                                </div>
-                                                {payment.bukti_path && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => setPaymentProofPreview(payment)}
-                                                    >
-                                                        <Eye className="size-4" />
-                                                        Lihat bukti
-                                                    </Button>
-                                                )}
+                                    {order.payment_request.payments.map((payment: any) => (
+                                        <div key={payment.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                                            <div>
+                                                <div>{dateOnly(payment.paid_at)} - {money(payment.nominal)}</div>
+                                                <div className="text-muted-foreground">{payment.catatan ?? '-'}</div>
                                             </div>
-                                        ),
-                                    )}
+                                            {payment.bukti_path && (
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setPaymentProofPreview(payment)}>
+                                                    <Eye className="size-4" />Lihat bukti
+                                                </Button>
+                                            )}
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
                         )}
@@ -1792,9 +1626,9 @@ function paymentStatusLabel(
     value?: string | { value?: string } | null,
 ): string {
     const labels: Record<string, string> = {
-        diajukan: 'Menunggu verifikasi',
-        diverifikasi_admin: 'Diverifikasi Admin Legal',
-        disetujui: 'Disetujui',
+        diajukan: 'Menunggu pemeriksaan dan pembayaran',
+        diverifikasi_admin: 'Menunggu pemeriksaan dan pembayaran',
+        disetujui: 'Menunggu pemeriksaan dan pembayaran',
         ditolak_admin: 'Ditolak Admin Legal',
         ditolak_manajemen: 'Ditolak Manajemen',
         dibayar: 'Sudah dilunasi',
@@ -1802,7 +1636,7 @@ function paymentStatusLabel(
 
     const key = statusValue(value);
 
-    return labels[key] ?? (key || 'Belum diajukan');
+    return labels[key] ?? (key || 'Belum ada tagihan');
 }
 
 function formatTimelineDate(value?: string | null): string {
@@ -1848,7 +1682,7 @@ function orderStatusLabel(
         draft_diunggah: 'Draft diunggah',
         menunggu_validasi_bpr: 'Menunggu validasi BPR',
         dokumen_final_diunggah: 'Dokumen final diunggah',
-        dokumen_fisik_diterima: 'Dokumen fisik diterima',
+        dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         selesai: 'Selesai',
         ditolak_notaris: 'Ditolak notaris',
         dibatalkan: 'Dibatalkan',

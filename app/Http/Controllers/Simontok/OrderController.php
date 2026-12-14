@@ -49,12 +49,11 @@ class OrderController extends Controller
             'status' => ['nullable', 'string', Rule::in(array_map(fn (TrackAStatus $status) => $status->value, TrackAStatus::cases()))],
             'risk' => ['nullable', Rule::in(['1'])],
             'sla' => ['nullable', Rule::in(['due_soon', 'overdue'])],
-            'payment' => ['nullable', Rule::in(['none', 'requested', 'verified', 'approved', 'paid'])],
+            'payment' => ['nullable', Rule::in(['none', 'requested', 'paid'])],
             'active' => ['nullable', Rule::in(['1'])],
             'stage' => ['nullable', 'string', Rule::in(OrderStages::keys())],
             'age' => ['nullable', Rule::in(['0-7', '8-14', '15-30', 'gt-30'])],
             'covernote' => ['nullable', Rule::in(['expired', 'due7', 'due14', 'due30'])],
-            'handover' => ['nullable', Rule::in(['pending'])],
             'doc' => ['nullable', 'string', Rule::in(array_map(fn (TrackBDocStatus $status) => $status->value, TrackBDocStatus::cases()))],
         ]);
         $closedStatuses = OrderStages::closedStatuses();
@@ -75,7 +74,7 @@ class OrderController extends Controller
                     'collaterals.jobs.progress',
                     'stepFees',
                 ])
-                ->withCount(['collaterals', 'documents', 'handovers'])
+                ->withCount(['collaterals', 'documents'])
                 ->when($filters['search'] ?? null, function ($query, string $search) {
                     $query->where(function ($query) use ($search) {
                         $query->where('order_no', 'like', "%{$search}%")
@@ -88,9 +87,7 @@ class OrderController extends Controller
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
                 ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['payment'] ?? null) === 'none', fn ($query) => $query->doesntHave('paymentRequest'))
-                ->when(($filters['payment'] ?? null) === 'requested', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'diajukan')))
-                ->when(($filters['payment'] ?? null) === 'verified', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'diverifikasi_admin')))
-                ->when(($filters['payment'] ?? null) === 'approved', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'disetujui')))
+                ->when(($filters['payment'] ?? null) === 'requested', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui'])))
                 ->when(($filters['payment'] ?? null) === 'paid', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'dibayar')))
                 ->when($filters['active'] ?? null, fn ($query) => $query->whereNotIn('status', $closedStatuses))
                 ->when($filters['stage'] ?? null, fn ($query, string $stage) => $query->whereIn('status', OrderStages::statuses($stage)))
@@ -99,12 +96,11 @@ class OrderController extends Controller
                 ->when(($filters['age'] ?? null) === '8-14', fn ($query) => $query->where('created_at', '<=', now()->subDays(8))->where('created_at', '>', now()->subDays(15)))
                 ->when(($filters['age'] ?? null) === '15-30', fn ($query) => $query->where('created_at', '<=', now()->subDays(15))->where('created_at', '>', now()->subDays(31)))
                 ->when(($filters['age'] ?? null) === 'gt-30', fn ($query) => $query->where('created_at', '<=', now()->subDays(31)))
-                // Filter covernote/handover dibatasi order aktif agar jumlah daftar sama dengan angka panel dashboard.
+                // Filter covernote dibatasi order aktif agar jumlah daftar sama dengan angka panel dashboard.
                 ->when(($filters['covernote'] ?? null) === 'expired', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value))->whereNotIn('status', $closedStatuses))
                 ->when(($filters['covernote'] ?? null) === 'due7', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('covernote_end', [now(), now()->addDays(7)]))->whereNotIn('status', $closedStatuses))
                 ->when(($filters['covernote'] ?? null) === 'due14', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('covernote_end', [now()->addDays(8), now()->addDays(14)]))->whereNotIn('status', $closedStatuses))
                 ->when(($filters['covernote'] ?? null) === 'due30', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('covernote_end', [now()->addDays(15), now()->addDays(30)]))->whereNotIn('status', $closedStatuses))
-                ->when(($filters['handover'] ?? null) === 'pending', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereDoesntHave('handovers'))->whereNotIn('status', $closedStatuses))
                 ->when($filters['doc'] ?? null, fn ($query, string $docStatus) => $query->whereHas('collaterals', fn ($query) => $query->where('doc_status', $docStatus)))
                 ->latest()
                 ->paginate(15)
@@ -130,10 +126,9 @@ class OrderController extends Controller
                             $activeSlaDueAt->lte(now()->addDays(7)) => 'due_soon',
                             default => 'on_track',
                         },
-                        'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum invoice',
+                        'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum ada tagihan',
                         'collaterals_count' => $order->collaterals_count,
                         'documents_count' => $order->documents_count,
-                        'handovers_count' => $order->handovers_count,
                     ];
                 }),
             'filters' => [
@@ -146,7 +141,6 @@ class OrderController extends Controller
                 'stage' => $filters['stage'] ?? '',
                 'age' => $filters['age'] ?? '',
                 'covernote' => $filters['covernote'] ?? '',
-                'handover' => $filters['handover'] ?? '',
                 'doc' => $filters['doc'] ?? '',
             ],
             'statuses' => collect(TrackAStatus::cases())->map(fn (TrackAStatus $status) => [
@@ -161,7 +155,7 @@ class OrderController extends Controller
                 'total' => (clone $visibleOrders)->count(),
                 'active' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->count(),
                 'risk' => (clone $visibleOrders)->where('risk_flag', true)->count(),
-                'invoice_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
+                'billing_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
             ],
             'createOptions' => [
                 'branches' => Branch::where('is_active', true)->when($branchScopeId, fn ($query) => $query->whereKey($branchScopeId))->orderBy('name')->get(['id', 'code', 'name']),
@@ -297,7 +291,6 @@ class OrderController extends Controller
             'collaterals.checklists.orderDocument:id,display_name,original_name,file_size,version,order_collateral_id,uploaded_by,created_at,mime_type',
             'collaterals.checklists.orderDocument.uploader:id,name',
             'collaterals.documents.uploader:id,name',
-            'collaterals.handovers',
             'covernoteExtensions.extender:id,name',
             'covernoteExtensions.approver:id,name',
             'collaterals.progress.user:id,name',
@@ -309,7 +302,6 @@ class OrderController extends Controller
             'documents:id,order_id,document_checklist_id,document_type,display_name,original_name,file_size,version,order_collateral_id,order_collateral_job_id,uploaded_by,validated_by,validated_at,created_at,mime_type',
             'documents.uploader:id,name',
             'documents.collateral.jobType:id,name',
-            'handovers.collateral.jobType:id,name',
             'paymentRequest.verifier:id,name',
             'paymentRequest.approver:id,name',
             'paymentRequest.rejecter:id,name',
@@ -329,7 +321,7 @@ class OrderController extends Controller
         ] : null;
         $order->notary?->makeHidden(['bank_name', 'bank_account_number', 'bank_account_name']);
         $canCloseOrder = $request->user()->hasPermission('orders.manage')
-            && $order->status === TrackAStatus::DokumenFisikDiterima
+            && in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true)
             && $order->paymentRequest?->status === TrackDPaymentStatus::Dibayar
             && ! $order->risk_flag
             && $order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi);
@@ -362,24 +354,23 @@ class OrderController extends Controller
             'slaPolicies' => $this->slaPolicies((int) $order->branch_id),
             'paymentBlockers' => $paymentBlockers,
             'paymentAccount' => $paymentAccount,
-            'canVerifyPayment' => $request->user()->hasPermission('payments.verify')
-                && $paymentStatus === TrackDPaymentStatus::Diajukan->value,
-            'canApprovePayment' => false,
-            'canUploadPaymentProof' => $request->user()->hasPermission('payments.pay')
+            'canSettlePayment' => $request->user()->hasPermission('payments.pay')
                 && in_array($paymentStatus, [
+                    TrackDPaymentStatus::Diajukan->value,
                     TrackDPaymentStatus::DiverifikasiAdmin->value,
                     TrackDPaymentStatus::Disetujui->value,
                 ], true)
-                && $order->status === TrackAStatus::DokumenFisikDiterima,
+                && $paymentBlockers === []
+                && in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true),
             'canValidateDocuments' => $request->user()->hasPermission('documents.validate'),
             'canValidateProgress' => $request->user()->hasPermission('documents.validate') && ! $request->user()->notary_id,
-            'canManageHandovers' => $request->user()->hasPermission('handovers.manage') && $order->status === TrackAStatus::DokumenFinalDiunggah,
             'canManageOrder' => $request->user()->hasPermission('orders.manage'),
             'canCancelOrder' => $request->user()->hasPermission('orders.cancel') && ! in_array($order->status, [TrackAStatus::Selesai, TrackAStatus::Dibatalkan], true),
             'canCloseOrder' => $canCloseOrder,
             'stepFees' => $order->stepFees->map(fn ($fee) => [
                 'id' => $fee->id,
                 'order_collateral_id' => $fee->order_collateral_id,
+                'order_collateral_job_id' => $fee->order_collateral_job_id,
                 'job_type_step_id' => $fee->job_type_step_id,
                 'step_name' => $fee->step_name,
                 'amount' => (float) $fee->amount,
@@ -403,11 +394,6 @@ class OrderController extends Controller
                 ['value' => 'resi_bpn', 'label' => 'Resi BPN'],
                 ['value' => 'final', 'label' => 'Dokumen final'],
                 ['value' => 'lainnya', 'label' => 'Lainnya'],
-            ],
-            'handoverMethods' => [
-                ['value' => 'kurir', 'label' => 'Kurir'],
-                ['value' => 'titip', 'label' => 'Titip'],
-                ['value' => 'ambil_sendiri', 'label' => 'Ambil sendiri'],
             ],
         ]);
     }
@@ -456,7 +442,6 @@ class OrderController extends Controller
             ->whereNotIn('id', $submittedCollateralIds)
             ->whereDoesntHave('documents')
             ->whereDoesntHave('progress')
-            ->whereDoesntHave('handovers')
             ->delete();
 
         $savedCollaterals = [];
@@ -803,15 +788,16 @@ class OrderController extends Controller
     {
         $this->authorizeVisibleOrder($request, $order);
         abort_unless($request->user()?->hasPermission('orders.manage'), 403);
-        abort_unless($order->status === TrackAStatus::DokumenFisikDiterima, 422, 'Order belum memenuhi tahap penutupan.');
+        abort_unless(in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true), 422, 'Order belum memenuhi tahap penutupan.');
         $order->loadMissing('collaterals', 'paymentRequest');
         OrderRisk::refresh($order);
         abort_unless($order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi), 422, 'Seluruh dokumen final harus disetujui.');
         abort_unless($order->paymentRequest?->status === TrackDPaymentStatus::Dibayar, 422, 'Pembayaran belum selesai.');
         abort_unless(! $order->risk_flag, 422, 'Order berisiko belum dapat ditutup.');
 
+        $previousStatus = $order->status;
         $order->update(['status' => TrackAStatus::Selesai]);
-        $order->statusHistories()->create(['track' => 'A', 'from_status' => TrackAStatus::DokumenFisikDiterima->value, 'to_status' => TrackAStatus::Selesai->value, 'actor_type' => 'user', 'actor_id' => $request->user()->id, 'reason' => 'Seluruh kewajiban order selesai dan order ditutup.']);
+        $order->statusHistories()->create(['track' => 'A', 'from_status' => $previousStatus->value, 'to_status' => TrackAStatus::Selesai->value, 'actor_type' => 'user', 'actor_id' => $request->user()->id, 'reason' => 'Seluruh kewajiban order selesai dan order ditutup Admin Legal.']);
         Audit::record($request, 'orders', $order, 'close', 'Order ditutup setelah seluruh kewajiban selesai.');
 
         return back()->with('success', 'Order ditutup.');

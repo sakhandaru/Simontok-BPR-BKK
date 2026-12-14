@@ -111,6 +111,6 @@ class RemoteCoreAccountProviderTest extends TestCase
         $this->assertSame('KREDIT AKTIF', $account['status_kredit']);
         $this->assertSame(5, $account['collateral_count']);
         $this->assertCount(1, $account['collaterals']);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
     }
 }

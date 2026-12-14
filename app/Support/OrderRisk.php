@@ -35,7 +35,7 @@ final class OrderRisk
         return $jobs
             ->whereNotNull('sla_due_at')
             ->where('sla_due_at', '<', now())
-            ->whereRaw("(SELECT COUNT(DISTINCT risk_fee.step_name) FROM order_step_fees risk_fee WHERE risk_fee.order_collateral_id = order_collateral_jobs.order_collateral_id AND risk_fee.step_name IS NOT NULL) > (SELECT COUNT(DISTINCT risk_progress.status) FROM order_progress risk_progress WHERE risk_progress.order_collateral_job_id = order_collateral_jobs.id AND risk_progress.completed_at IS NOT NULL AND EXISTS (SELECT 1 FROM order_step_fees risk_completed_fee WHERE risk_completed_fee.order_collateral_id = order_collateral_jobs.order_collateral_id AND risk_completed_fee.step_name = risk_progress.status))");
+            ->whereRaw("(SELECT COUNT(DISTINCT risk_fee.step_name) FROM order_step_fees risk_fee WHERE risk_fee.order_collateral_job_id = order_collateral_jobs.id AND risk_fee.step_name IS NOT NULL) > (SELECT COUNT(DISTINCT risk_progress.status) FROM order_progress risk_progress WHERE risk_progress.order_collateral_job_id = order_collateral_jobs.id AND risk_progress.completed_at IS NOT NULL AND EXISTS (SELECT 1 FROM order_step_fees risk_completed_fee WHERE risk_completed_fee.order_collateral_job_id = order_collateral_jobs.id AND risk_completed_fee.step_name = risk_progress.status))");
     }
 
     public static function isAtRisk(Order $order, ?CarbonInterface $now = null): bool
@@ -116,21 +116,12 @@ final class OrderRisk
 
     private static function activeSlaDueAtForCollateral(Order $order, OrderCollateral $collateral): ?CarbonInterface
     {
-        $steps = $order->stepFees
-            ->where('order_collateral_id', $collateral->id)
-            ->sortBy(fn ($fee) => [$fee->sort_order, $fee->id])
-            ->pluck('step_name')
-            ->filter()
-            ->unique()
-            ->values();
-
-        if ($steps->isEmpty()) {
-            return null;
-        }
-
         $dueDates = [];
 
         foreach ($collateral->jobs as $job) {
+            $steps = $order->stepFees->where('order_collateral_job_id', $job->id)
+                ->sortBy(fn ($fee) => [$fee->sort_order, $fee->id])->pluck('step_name')->filter()->unique()->values();
+            if ($steps->isEmpty()) continue;
             if (! $job->sla_due_at) {
                 continue;
             }

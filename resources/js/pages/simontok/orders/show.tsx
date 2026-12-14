@@ -8,7 +8,6 @@ import {
     CheckCircle2,
     Circle,
     ClipboardList,
-    ClipboardCheck,
     Clock3,
     ChevronDown,
     Download,
@@ -105,15 +104,11 @@ export default function OrdersShow({
     order,
     canEdit,
     documentTypes,
-    handoverMethods,
     paymentBlockers,
     paymentAccount,
-    canVerifyPayment,
-    canUploadPaymentProof,
-    canApprovePayment,
+    canSettlePayment,
     canValidateDocuments,
     canValidateProgress,
-    canManageHandovers,
     canManageOrder,
     canCancelOrder,
     canCloseOrder,
@@ -142,15 +137,11 @@ export default function OrdersShow({
     order: any;
     canEdit: boolean;
     documentTypes: Option[];
-    handoverMethods: Option[];
     paymentBlockers: string[];
     paymentAccount: { bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null } | null;
-    canVerifyPayment: boolean;
-    canUploadPaymentProof: boolean;
-    canApprovePayment: boolean;
+    canSettlePayment: boolean;
     canValidateDocuments: boolean;
     canValidateProgress: boolean;
-    canManageHandovers: boolean;
     canManageOrder: boolean;
     canCancelOrder: boolean;
     canCloseOrder: boolean;
@@ -161,7 +152,7 @@ export default function OrdersShow({
     canSubmitApproval: boolean;
     canApproveOrder: boolean;
     canReassignNotary: boolean;
-    stepFees: { id?: number; order_collateral_id: number; job_type_step_id: number | null; step_name: string; amount: number }[];
+    stepFees: { id?: number; order_collateral_id: number; order_collateral_job_id: number | null; job_type_step_id: number | null; step_name: string; amount: number }[];
     serviceFee: { main: number; steps: number; total: number };
     branches: { id: number; code: string; name: string }[];
     branchLocked: boolean;
@@ -180,7 +171,6 @@ export default function OrdersShow({
     const [revisionOpen, setRevisionOpen] = useState(false);
     const [cancelOpen, setCancelOpen] = useState(false);
     const [reassignOpen, setReassignOpen] = useState(false);
-    const [handoverOpen, setHandoverOpen] = useState(false);
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
@@ -480,22 +470,6 @@ export default function OrdersShow({
         display_name: '',
         file: null,
     });
-    const handover = useForm({
-        order_collateral_id: String(order.collaterals[0]?.id ?? ''),
-        receiver_name: '',
-        method: 'kurir',
-        handed_over_at: '',
-        receipt: null as File | null,
-        catatan: '',
-    });
-    const verification = useForm({
-        decision: 'verify',
-        catatan_verifikasi: '',
-    });
-    const paymentApproval = useForm({
-        decision: 'approve',
-        catatan_approver: '',
-    });
     const paymentProof = useForm({
         bukti: null as File | null,
         catatan: '',
@@ -600,26 +574,6 @@ export default function OrdersShow({
         }
     };
 
-    const submitHandover = (event: FormEvent) => {
-        event.preventDefault();
-        handover.post(`/orders/${order.id}/handovers`, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                handover.reset();
-                setHandoverOpen(false);
-            },
-        });
-    };
-
-    const submitVerification = (event: FormEvent) => {
-        event.preventDefault();
-        if (!order.payment_request?.id) return;
-        verification.post(
-            `/orders/${order.id}/payment-requests/${order.payment_request.id}/verify`,
-            { preserveScroll: true },
-        );
-    };
     const submitPaymentProof = (event: FormEvent) => {
         event.preventDefault();
         if (!order.payment_request?.id) return;
@@ -628,15 +582,6 @@ export default function OrdersShow({
             { forceFormData: true, preserveScroll: true },
         );
     };
-    const submitPaymentApproval = (event: FormEvent) => {
-        event.preventDefault();
-        if (!order.payment_request?.id) return;
-        paymentApproval.post(
-            `/orders/${order.id}/payment-requests/${order.payment_request.id}/approve`,
-            { preserveScroll: true },
-        );
-    };
-
     const renderCollateralDocuments = (collateral: any) => {
         if (orderSentToNotary || !canViewInitialDocuments) return null;
 
@@ -873,10 +818,10 @@ export default function OrdersShow({
                             </summary>
                             <div className="px-4 pb-2">
                                 {stepFees.map((fee) => (
-                                    <div key={fee.id ?? `${fee.order_collateral_id}-${fee.job_type_step_id}`} className="flex items-center justify-between gap-4 border-t py-3 text-sm">
+                                    <div key={fee.id ?? `${fee.order_collateral_job_id}-${fee.job_type_step_id}`} className="flex items-center justify-between gap-4 border-t py-3 text-sm">
                                         <div>
                                             <div className="font-medium">{fee.step_name}</div>
-                                            <div className="text-xs text-muted-foreground">{order.collaterals.find((item: any) => item.id === fee.order_collateral_id)?.job_type?.name ?? 'Pekerjaan'}</div>
+                                            <div className="text-xs text-muted-foreground">{order.collaterals.flatMap((item: any) => item.jobs ?? []).find((job: any) => Number(job.id) === Number(fee.order_collateral_job_id))?.job_type?.name ?? 'Pekerjaan'}</div>
                                         </div>
                                         <div className="shrink-0 font-medium">{money(fee.amount)}</div>
                                     </div>
@@ -1024,345 +969,90 @@ export default function OrdersShow({
                     <details open data-mobile-collapse className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                             <div>
-                                <h2 className="sim-panel-title">Pembayaran</h2>
+                                <h2 className="sim-panel-title">Rincian tagihan & pembayaran</h2>
                                 <p className="sim-panel-subtitle">
-                                    Setelah dokumen fisik diterima, Admin Legal
-                                    mengunggah bukti pelunasan invoice.
+                                    Tagihan dibuat otomatis setelah dokumen final tervalidasi. Admin Legal memeriksa rincian dan mencatat pembayaran beserta buktinya.
                                 </p>
                             </div>
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
-                        <div
-                            className={`grid items-start gap-4 p-4 lg:gap-5 ${canVerifyPayment || canApprovePayment || canUploadPaymentProof ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]' : ''}`}
-                        >
+                        <div className="grid items-start gap-4 p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-5">
                             <div className="grid content-start gap-4">
                                 <section className="rounded-md border p-4">
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div>
-                                            <div className="text-sm text-muted-foreground">
-                                                Invoice
-                                            </div>
-                                            <div className="mt-1 font-medium">
-                                                {order.payment_request?.invoice_no ||
-                                                    '-'}
-                                            </div>
+                                            <div className="text-sm text-muted-foreground">Total tagihan</div>
+                                            <div className="mt-1 text-xl font-semibold tracking-tight">{money(order.payment_request.nominal)}</div>
                                         </div>
                                         <SimStatusBadge
-                                            label={paymentStatusLabel(
-                                                order.payment_request?.status,
-                                            )}
-                                            tone={toneForStatus(
-                                                statusValue(
-                                                    order.payment_request?.status,
-                                                ),
-                                            )}
+                                            label={paymentStatusLabel(order.payment_request.status)}
+                                            tone={toneForStatus(statusValue(order.payment_request.status))}
                                         />
                                     </div>
-                                    <div className="mt-4 border-t pt-3">
-                                        <div className="text-sm text-muted-foreground">
-                                            Nominal invoice
-                                        </div>
-                                        <div className="mt-1 text-xl font-semibold tracking-tight">
-                                            {money(
-                                                order.payment_request?.nominal,
-                                            )}
-                                        </div>
+                                    <div className="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2">
+                                        <Info label="Skema pembayaran" value={order.payment_request.skema_pembayaran ?? order.skema_pembayaran} />
+                                        <Info label="Rincian dibuat" value={formatTimelineDate(order.payment_request.requested_at)} />
                                     </div>
                                 </section>
-                                {paymentAccount && (
-                                    <section className="rounded-md border p-4">
-                                        <h3 className="text-sm font-medium">
-                                            Rekening notaris
-                                        </h3>
-                                        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                                            <Info
-                                                label="Bank"
-                                                value={paymentAccount.bank_name}
-                                            />
-                                            <Info
-                                                label="Nomor rekening"
-                                                value={
-                                                    paymentAccount.bank_account_number
-                                                }
-                                            />
-                                            <Info
-                                                label="Atas nama"
-                                                value={
-                                                    paymentAccount.bank_account_name
-                                                }
-                                            />
-                                        </div>
-                                    </section>
-                                )}
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <Info
-                                        label="Skema pembayaran"
-                                        value={
-                                            order.payment_request?.skema_pembayaran ??
-                                            order.skema_pembayaran
-                                        }
-                                    />
-                                    <Info
-                                        label="Diajukan"
-                                        value={formatTimelineDate(
-                                            order.payment_request?.requested_at,
+                                {paymentBlockers.length > 0 && statusValue(order.payment_request.status) !== 'dibayar' && (
+                                    <SimActionAlert
+                                        tone="danger"
+                                        title="Belum bisa menyetujui dan mencatat pembayaran"
+                                        description={(
+                                            <ul className="list-disc space-y-1 pl-5">
+                                                {paymentBlockers.map((item) => <li key={item}>{item}</li>)}
+                                            </ul>
                                         )}
                                     />
-                                </div>
-                                <section className="rounded-md border bg-muted/20 p-4">
-                                        <div className="text-sm text-muted-foreground">
-                                        Catatan notaris
-                                    </div>
-                                    <p className="mt-1 whitespace-pre-wrap text-sm font-medium">
-                                        {order.payment_request?.catatan_notaris ||
-                                            'Tidak ada catatan.'}
-                                    </p>
-                                </section>
-                                {order.payment_request &&
-                                    paymentBlockers.length > 0 && (
-                                        <div>
-                                            <SimActionAlert
-                                                tone="danger"
-                                                title="Belum memenuhi syarat pembayaran"
-                                                description={
-                                                    <ul className="list-disc space-y-1 pl-5">
-                                                        {paymentBlockers.map(
-                                                            (item) => (
-                                                                <li key={item}>
-                                                                    {item}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                }
-                                            />
-                                        </div>
-                                    )}
-                                {!order.payment_request && (
-                                    <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                                        Belum ada pengajuan pembayaran dari
-                                        notaris.
-                                    </div>
                                 )}
                             </div>
                             <div className="grid content-start gap-4">
-                                {canVerifyPayment && (
-                                    <form
-                                        onSubmit={submitVerification}
-                                        className="grid content-start gap-4 self-start rounded-md border p-4"
-                                    >
+                                {canSettlePayment && (
+                                    <form onSubmit={submitPaymentProof} className="grid content-start gap-4 self-start rounded-md border p-4">
                                         <div>
-                                            <h3 className="font-medium">
-                                                Verifikasi invoice
-                                            </h3>
-                                            <p className="mt-1 text-sm text-muted-foreground">
-                                                Periksa rincian invoice dan catatan
-                                                Notaris sebelum menyimpan keputusan.
-                                            </p>
+                                            <h3 className="font-medium">Setujui tagihan & catat pembayaran</h3>
+                                            <p className="mt-1 text-sm text-muted-foreground">Periksa nominal tagihan. Unggah bukti transaksi setelah pembayaran dilakukan.</p>
                                         </div>
-                                        <div className="grid gap-2">
-                                            <div className="text-sm font-medium">
-                                                Keputusan
-                                            </div>
-                                            <SimSelect
-                                                value={verification.data.decision}
-                                                onChange={(value) =>
-                                                    verification.setData(
-                                                        'decision',
-                                                        value,
-                                                    )
-                                                }
-                                                options={[
-                                                    {
-                                                        value: 'verify',
-                                                        label: 'Verifikasi',
-                                                    },
-                                                    {
-                                                        value: 'reject',
-                                                        label: 'Tolak admin',
-                                                    },
-                                                ]}
-                                            />
-                                        </div>
-                                        {verification.data.decision ===
-                                            'reject' && (
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="payment-rejection-note">
-                                                    Alasan penolakan
-                                                </Label>
-                                                <textarea
-                                                    id="payment-rejection-note"
-                                                    className="sim-input min-h-20 py-2"
-                                                    value={
-                                                        verification.data
-                                                            .catatan_verifikasi
-                                                    }
-                                                    onChange={(e) =>
-                                                        verification.setData(
-                                                            'catatan_verifikasi',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="Alasan penolakan"
-                                                />
-                                                <InputError
-                                                    message={
-                                                        verification.errors
-                                                            .catatan_verifikasi
-                                                    }
-                                                />
-                                            </div>
-                                        )}
-                                        <Button
-                                            className="w-fit"
-                                            disabled={verification.processing}
-                                        >
-                                            <Save className="size-4" />
-                                            Simpan verifikasi
-                                        </Button>
-                                    </form>
-                                )}
-
-                                {canApprovePayment && (
-                                    <form
-                                        onSubmit={submitPaymentApproval}
-                                        className="grid content-start gap-4 self-start rounded-md border p-4"
-                                    >
-                                        <div className="font-medium">
-                                            Persetujuan pembayaran
-                                        </div>
-                                        <SimSelect
-                                            value={paymentApproval.data.decision}
-                                            onChange={(value) =>
-                                                paymentApproval.setData(
-                                                    'decision',
-                                                    value,
-                                                )
-                                            }
-                                            options={[
-                                                {
-                                                    value: 'approve',
-                                                    label: 'Setujui pembayaran',
-                                                },
-                                                {
-                                                    value: 'reject',
-                                                    label: 'Tolak pembayaran',
-                                                },
-                                            ]}
-                                        />
-                                        <textarea
-                                            className="sim-input min-h-20 py-2"
-                                            value={
-                                                paymentApproval.data
-                                                    .catatan_approver
-                                            }
-                                            onChange={(event) =>
-                                                paymentApproval.setData(
-                                                    'catatan_approver',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            placeholder="Catatan persetujuan"
-                                        />
-                                        <Button
-                                            className="w-fit"
-                                            disabled={
-                                                paymentApproval.processing
-                                            }
-                                        >
-                                            <Save className="size-4" />
-                                            Simpan persetujuan
-                                        </Button>
-                                    </form>
-                                )}
-
-                                {canUploadPaymentProof && (
-                                    <form
-                                        onSubmit={submitPaymentProof}
-                                        className="grid content-start gap-4 self-start rounded-md border p-4"
-                                    >
-                                        <div className="font-medium">Unggah bukti pelunasan</div>
-                                        <p className="text-sm text-muted-foreground">
-                                            Nominal yang dicatat: {money(order.payment_request?.nominal)}
-                                        </p>
+                                        <p className="text-sm font-medium">Nominal yang dicatat: {money(order.payment_request.nominal)}</p>
                                         <SimFileUpload
                                             value={paymentProof.data.bukti}
                                             accept="application/pdf,image/jpeg,image/png"
                                             description="JPG, PNG, atau PDF · maksimal 10 MB"
-                                            onChange={(file) =>
-                                                paymentProof.setData(
-                                                    'bukti',
-                                                    file,
-                                                )
-                                            }
-                                            label="Pilih foto atau PDF bukti pelunasan"
+                                            onChange={(file) => paymentProof.setData('bukti', file)}
+                                            label="Pilih bukti transaksi"
                                         />
                                         <InputError message={paymentProof.errors.bukti} />
                                         <textarea
                                             className="sim-input min-h-20 py-2"
                                             value={paymentProof.data.catatan}
-                                            onChange={(e) =>
-                                                paymentProof.setData(
-                                                    'catatan',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Catatan pembayaran"
+                                            onChange={(event) => paymentProof.setData('catatan', event.target.value)}
+                                            placeholder="Catatan pembayaran (opsional)"
                                         />
-                                        <Button
-                                            className="w-fit"
-                                            disabled={paymentProof.processing || !paymentProof.data.bukti}
-                                        >
+                                        <Button className="w-fit" disabled={paymentProof.processing || !paymentProof.data.bukti}>
                                             <WalletCards className="size-4" />
-                                            Simpan bukti pelunasan
+                                            Setujui & catat pembayaran
                                         </Button>
                                     </form>
                                 )}
                             </div>
                         </div>
-                        {order.payment_request?.payments?.length > 0 && (
+                        {order.payment_request.payments?.length > 0 && (
                             <div className="border-t px-4 py-3">
-                                <div className="font-medium">
-                                    Riwayat bukti pelunasan
-                                </div>
+                                <div className="font-medium">Riwayat bukti transaksi</div>
                                 <div className="mt-3 divide-y rounded-md border">
-                                    {order.payment_request.payments.map(
-                                        (payment: any) => (
-                                            <div
-                                                key={payment.id}
-                                                className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between"
-                                            >
-                                                <div>
-                                                    <div>
-                                                        {dateOnly(
-                                                            payment.paid_at,
-                                                        )}{' '}
-                                                        -{' '}
-                                                        {money(payment.nominal)}
-                                                    </div>
-                                                    <div className="text-muted-foreground">
-                                                        {payment.uploader
-                                                            ?.name ?? '-'}{' '}
-                                                        -{' '}
-                                                        {payment.catatan ?? '-'}
-                                                    </div>
-                                                </div>
-                                                {payment.bukti_path &&
-                                                    order.payment_request
-                                                        ?.id && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() => setPaymentProofPreview(payment)}
-                                                        >
-                                                            <Eye className="size-4" />
-                                                            Lihat bukti
-                                                        </Button>
-                                                    )}
+                                    {order.payment_request.payments.map((payment: any) => (
+                                        <div key={payment.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                                            <div>
+                                                <div>{dateOnly(payment.paid_at)} - {money(payment.nominal)}</div>
+                                                <div className="text-muted-foreground">{payment.uploader?.name ?? '-'} - {payment.catatan ?? '-'}</div>
                                             </div>
-                                        ),
-                                    )}
+                                            {payment.bukti_path && (
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setPaymentProofPreview(payment)}>
+                                                    <Eye className="size-4" />Lihat bukti
+                                                </Button>
+                                            )}
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
                         )}
@@ -1747,21 +1437,6 @@ export default function OrdersShow({
                         </details>
                     )}
 
-                {canManageHandovers && (
-                    <section className="sim-panel sim-panel-header flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h2 className="font-medium">Handover dokumen fisik</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Catat penyerahan dokumen fisik kepada penerima.
-                            </p>
-                        </div>
-                        <Button type="button" onClick={() => setHandoverOpen(true)}>
-                            <ClipboardCheck className="size-4" />
-                            Catat handover
-                        </Button>
-                    </section>
-                )}
-
                 {orderSentToNotary && (
                     <details open data-mobile-collapse className="sim-panel group">
                         <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
@@ -1915,93 +1590,6 @@ export default function OrdersShow({
                         </div>
                     </details>
                 )}
-
-                <Dialog open={handoverOpen} onOpenChange={setHandoverOpen}>
-                    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle>Catat handover dokumen fisik</DialogTitle>
-                            <DialogDescription>
-                                Isi informasi penerima dan bukti penyerahan dokumen.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <form onSubmit={submitHandover} className="grid gap-4 sm:grid-cols-2">
-                            <div className="grid gap-2">
-                                <Label>Agunan</Label>
-                                <SimSelect
-                                    value={handover.data.order_collateral_id}
-                                    onChange={(value) => handover.setData('order_collateral_id', value)}
-                                    options={order.collaterals.map((item: any) => ({
-                                        value: String(item.id),
-                                        label: `${item.nama_agunan || item.job_type?.name || 'Agunan'} - ${item.agunan_id || item.id}`,
-                                    }))}
-                                />
-                                <InputError message={handover.errors.order_collateral_id} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="handover-receiver">Nama penerima</Label>
-                                <Input
-                                    id="handover-receiver"
-                                    value={handover.data.receiver_name}
-                                    onChange={(event) => handover.setData('receiver_name', event.target.value)}
-                                />
-                                <InputError message={handover.errors.receiver_name} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label>Metode penyerahan</Label>
-                                <SimSelect
-                                    value={handover.data.method}
-                                    onChange={(value) => handover.setData('method', value)}
-                                    options={handoverMethods.map((method) => ({
-                                        value: method.value,
-                                        label: method.label,
-                                    }))}
-                                />
-                                <InputError message={handover.errors.method} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="handover-date">Tanggal handover</Label>
-                                <Input
-                                    id="handover-date"
-                                    type="date"
-                                    value={handover.data.handed_over_at}
-                                    onChange={(event) => handover.setData('handed_over_at', event.target.value)}
-                                />
-                                <InputError message={handover.errors.handed_over_at} />
-                            </div>
-                            <div className="grid gap-2 sm:col-span-2">
-                                <Label>Bukti tanda terima</Label>
-                                <SimFileUpload
-                                    value={handover.data.receipt}
-                                    accept="application/pdf,image/jpeg,image/png"
-                                    description="JPG, PNG, atau PDF · maksimal 10 MB"
-                                    onChange={(file) => handover.setData('receipt', file)}
-                                    label="Pilih foto atau PDF tanda terima"
-                                />
-                                <InputError message={handover.errors.receipt} />
-                            </div>
-                            <div className="grid gap-2 sm:col-span-2">
-                                <Label htmlFor="handover-note">Catatan</Label>
-                                <textarea
-                                    id="handover-note"
-                                    className="sim-input min-h-20 py-2"
-                                    value={handover.data.catatan}
-                                    onChange={(event) => handover.setData('catatan', event.target.value)}
-                                    placeholder="Catatan tambahan (opsional)"
-                                />
-                                <InputError message={handover.errors.catatan} />
-                            </div>
-                            <div className="flex justify-end gap-2 sm:col-span-2">
-                                <Button type="button" variant="outline" onClick={() => setHandoverOpen(false)}>
-                                    Batal
-                                </Button>
-                                <Button disabled={handover.processing}>
-                                    <ClipboardCheck className="size-4" />
-                                    Simpan handover
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
 
                 <Dialog
                     open={Boolean(documentEditor)}
@@ -4039,7 +3627,7 @@ function statusLabel(status?: string | null): string {
         draft_diunggah: 'Draft diunggah',
         menunggu_validasi_bpr: 'Menunggu validasi BPR',
         dokumen_final_diunggah: 'Dokumen final diunggah',
-        dokumen_fisik_diterima: 'Dokumen fisik diterima',
+        dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         selesai: 'Selesai',
         ditolak_notaris: 'Ditolak notaris',
         dibatalkan: 'Dibatalkan',
@@ -4068,7 +3656,7 @@ function trackLabel(track?: string | null): string {
         A: 'Alur order',
         B: 'Dokumen',
         C: 'Covernote',
-        D: 'Pembayaran & fisik',
+        D: 'Pembayaran',
     };
 
     return track ? (labels[track] ?? `Proses ${track}`) : 'Proses order';
@@ -4077,16 +3665,16 @@ function trackLabel(track?: string | null): string {
 function paymentStatusLabel(status?: string | null): string {
     const value = statusValue(status);
     const labels: Record<string, string> = {
-        belum_ajuan: 'Belum diajukan',
-        diajukan: 'Menunggu verifikasi',
-        diverifikasi_admin: 'Diverifikasi Admin Legal',
-        disetujui: 'Disetujui',
+        belum_ajuan: 'Belum ada tagihan',
+        diajukan: 'Menunggu pemeriksaan dan pembayaran',
+        diverifikasi_admin: 'Menunggu pemeriksaan dan pembayaran',
+        disetujui: 'Menunggu pemeriksaan dan pembayaran',
         dibayar: 'Sudah dilunasi',
         ditolak_admin: 'Ditolak Admin Legal',
         ditolak_manajemen: 'Ditolak Manajemen',
     };
 
-    return value ? (labels[value] ?? value) : 'Belum diajukan';
+    return value ? (labels[value] ?? value) : 'Belum ada tagihan';
 }
 
 function documentTypeLabel(type?: string | null): string {
@@ -4119,7 +3707,7 @@ function historyEventLabel(status?: string | null): string {
         draft_diunggah: 'Draft dokumen diunggah',
         menunggu_validasi_bpr: 'Dokumen final menunggu validasi',
         dokumen_final_diunggah: 'Dokumen final diunggah',
-        dokumen_fisik_diterima: 'Dokumen fisik diterima',
+        dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         dibayar: 'Pembayaran dikonfirmasi',
         selesai: 'Order diselesaikan',
         perbaikan_dokumen: 'Dokumen dikembalikan untuk perbaikan',

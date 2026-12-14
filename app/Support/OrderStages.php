@@ -48,11 +48,7 @@ final class OrderStages
             ],
             'validasi' => [
                 'label' => 'Validasi BPR',
-                'statuses' => [TrackAStatus::DraftDiunggah->value, TrackAStatus::MenungguValidasiBpr->value, TrackAStatus::DokumenFinalDiunggah->value],
-            ],
-            'fisik' => [
-                'label' => 'Fisik & bayar',
-                'statuses' => [TrackAStatus::DokumenFisikDiterima->value],
+                'statuses' => [TrackAStatus::DraftDiunggah->value, TrackAStatus::MenungguValidasiBpr->value, TrackAStatus::DokumenFinalDiunggah->value, TrackAStatus::DokumenFisikDiterima->value],
             ],
             'selesai' => [
                 'label' => 'Selesai',

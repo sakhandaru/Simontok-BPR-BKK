@@ -32,7 +32,6 @@ type TrackingDetail = {
         covernote_no: string | null;
         covernote_end: string | null;
         sla_due_at: string | null;
-        handovers_count: number;
     }[];
     journey: {
         id: number;
@@ -44,7 +43,6 @@ type TrackingDetail = {
     }[];
     payment_request: {
         status: string;
-        invoice_no: string | null;
         nominal: string | number | null;
         requested_at: string | null;
         payments_count: number;
@@ -121,7 +119,6 @@ export default function TrackingShow({ order }: { order: TrackingDetail }) {
                         <SidePanel icon={ReceiptText} title="Pembayaran">
                             <div className="grid gap-3 text-sm">
                                 <div className="space-y-1"><div className="text-xs text-muted-foreground">Status</div><SimStatusBadge label={order.payment_status} tone={toneForStatus(order.payment_status)} /></div>
-                                <InfoBlock label="Invoice" value={order.payment_request?.invoice_no ?? '-'} />
                                 <InfoBlock label="Nominal" value={money(order.payment_request?.nominal)} />
                                 <InfoBlock label="Bukti pelunasan" value={`${order.payment_request?.payments_count ?? 0} file`} />
                             </div>
@@ -181,7 +178,7 @@ function statusLabel(status?: string | null): string {
         draft_diunggah: 'Draft diunggah',
         menunggu_validasi_bpr: 'Menunggu validasi BPR',
         dokumen_final_diunggah: 'Dokumen final diunggah',
-        dokumen_fisik_diterima: 'Dokumen fisik diterima',
+        dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         selesai: 'Selesai',
         ditolak_notaris: 'Ditolak notaris',
         dibatalkan: 'Dibatalkan',

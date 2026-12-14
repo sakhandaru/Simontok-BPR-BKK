@@ -21,7 +21,6 @@ type OrderItem = OrderListItem & {
     payment_status: string;
     collaterals_count: number;
     documents_count: number;
-    handovers_count: number;
 };
 
 export default function OrdersIndex({
@@ -42,12 +41,11 @@ export default function OrdersIndex({
         stage: string;
         age: string;
         covernote: string;
-        handover: string;
         doc: string;
     };
     statuses: StatusOption[];
     stages: StatusOption[];
-    orderSummary: { total: number; active: number; risk: number; invoice_queue: number };
+    orderSummary: { total: number; active: number; risk: number; billing_queue: number };
 }) {
     const { auth } = usePage<{ auth: { permissions?: string[] } }>().props;
     const canCreate = auth.permissions?.includes('orders.create') ?? false;
@@ -73,12 +71,11 @@ export default function OrdersIndex({
         ['stage', (value) => `Tahap: ${stages.find((item) => item.value === value)?.label ?? value}`],
         ['age', (value) => `Umur: ${value === 'gt-30' ? '>30 hari' : `${value} hari`}`],
         ['sla', (value) => (value === 'overdue' ? 'SLA terlampaui' : 'SLA H-7')],
-        ['payment', (value) => `Pembayaran: ${{ none: 'belum invoice', requested: 'diajukan', verified: 'diverifikasi', approved: 'disetujui', paid: 'dibayar' }[value] ?? value}`],
+        ['payment', (value) => `Pembayaran: ${{ none: 'belum ada tagihan', requested: 'menunggu pemeriksaan', paid: 'dibayar' }[value] ?? value}`],
         ['covernote', (value) => `Covernote: ${{ expired: 'kedaluwarsa', due7: '0-7 hari', due14: '8-14 hari', due30: '15-30 hari' }[value] ?? value}`],
         ['doc', (value) => `Dokumen: ${{ menunggu_verifikasi: 'menunggu verifikasi', perlu_perbaikan: 'perlu perbaikan', dokumen_valid: 'dokumen valid', draft_diunggah: 'draft diunggah', final_diunggah: 'final diunggah', final_divalidasi: 'final divalidasi' }[value] ?? value}`],
         ['risk', () => 'Prioritas: risiko aktif'],
         ['active', () => 'Order aktif'],
-        ['handover', () => 'Handover tertunda'],
     ];
     const activeChips = chipLabels
         .filter(([key]) => Boolean(filters[key]))
@@ -102,29 +99,28 @@ export default function OrdersIndex({
                     <SummaryCompact label="Total" value={orderSummary.total} onClick={() => go({}, true)} />
                     <SummaryCompact label="Aktif" value={orderSummary.active} onClick={() => go({ active: '1' })} />
                     <SummaryCompact label="Risiko" value={orderSummary.risk} onClick={() => go({ risk: '1' })} />
-                    <SummaryCompact label="Invoice" value={orderSummary.invoice_queue} onClick={() => go({ payment: 'requested' })} />
+                    <SummaryCompact label="Tagihan" value={orderSummary.billing_queue} onClick={() => go({ payment: 'requested' })} />
                 </section>
 
                 <section className="hidden grid-cols-2 gap-2 sm:gap-3 md:grid xl:grid-cols-4">
                     <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({}, true)} tone="info" />
                     <Summary label="Aktif" value={orderSummary.active} note="Masih dalam proses pengerjaan" icon={TimerReset} onClick={() => go({ active: '1' })} tone="success" />
                     <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} onClick={() => go({ risk: '1' })} tone="danger" />
-                    <Summary label="Antrian invoice" value={orderSummary.invoice_queue} note="Menunggu pemeriksaan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
+                    <Summary label="Tagihan menunggu pemeriksaan" value={orderSummary.billing_queue} note="Menunggu persetujuan dan pencatatan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
                 </section>
 
-                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => go({}, true)} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.stage, data.age, data.covernote, data.handover, data.doc].filter(Boolean).length} quickFilters={[
+                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => go({}, true)} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.stage, data.age, data.covernote, data.doc].filter(Boolean).length} quickFilters={[
                     { label: 'Order aktif', active: data.active === '1', onSelect: () => go({ active: '1' }) },
-                    { label: 'Handover tertunda', active: data.handover === 'pending', onSelect: () => go({ handover: 'pending' }) },
                     { label: 'Risiko aktif', active: data.risk === '1', onSelect: () => go({ risk: '1' }) },
                     { label: 'Menunggu notaris', active: data.status === 'menunggu_verifikasi_notaris', onSelect: () => go({ status: 'menunggu_verifikasi_notaris' }) },
                     { label: 'Validasi BPR', active: data.status === 'menunggu_validasi_bpr', onSelect: () => go({ status: 'menunggu_validasi_bpr' }) },
-                    { label: 'Siap approval', active: data.payment === 'verified', onSelect: () => go({ payment: 'verified' }) },
+                    { label: 'Tagihan menunggu pemeriksaan', active: data.payment === 'requested', onSelect: () => go({ payment: 'requested' }) },
                 ]} activeChips={activeChips}>
                     <div className="grid gap-2"><label className="text-sm font-medium">Status order</label><SimSelect ariaLabel="Status order" value={data.status} onChange={(value) => setData('status', value)} options={statuses.map((status) => ({ value: status.value, label: status.label }))} placeholder="Semua status" /></div>
                     <div className="grid gap-2"><label className="text-sm font-medium">Tahap</label><SimSelect ariaLabel="Tahap" value={data.stage} onChange={(value) => setData('stage', value)} options={stages} placeholder="Semua tahap" /></div>
                     <div className="grid gap-2"><label className="text-sm font-medium">Umur order</label><SimSelect ariaLabel="Umur order" value={data.age} onChange={(value) => setData('age', value)} options={[{ value: '0-7', label: '0-7 hari' }, { value: '8-14', label: '8-14 hari' }, { value: '15-30', label: '15-30 hari' }, { value: 'gt-30', label: 'Lebih dari 30 hari' }]} placeholder="Semua umur" /></div>
                     <div className="grid gap-2"><label className="text-sm font-medium">SLA</label><SimSelect ariaLabel="SLA" value={data.sla} onChange={(value) => setData('sla', value)} options={[{ value: 'due_soon', label: 'SLA H-7' }, { value: 'overdue', label: 'SLA terlampaui' }]} placeholder="Semua SLA" /></div>
-                    <div className="grid gap-2"><label className="text-sm font-medium">Pembayaran</label><SimSelect ariaLabel="Pembayaran" value={data.payment} onChange={(value) => setData('payment', value)} options={[{ value: 'none', label: 'Belum invoice' }, { value: 'requested', label: 'Diajukan' }, { value: 'verified', label: 'Diverifikasi' }, { value: 'approved', label: 'Disetujui' }, { value: 'paid', label: 'Dibayar' }]} placeholder="Semua pembayaran" /></div>
+                    <div className="grid gap-2"><label className="text-sm font-medium">Pembayaran</label><SimSelect ariaLabel="Pembayaran" value={data.payment} onChange={(value) => setData('payment', value)} options={[{ value: 'none', label: 'Belum ada tagihan' }, { value: 'requested', label: 'Menunggu pemeriksaan' }, { value: 'paid', label: 'Dibayar' }]} placeholder="Semua pembayaran" /></div>
                     <div className="grid gap-2"><label className="text-sm font-medium">Covernote</label><SimSelect ariaLabel="Covernote" value={data.covernote} onChange={(value) => setData('covernote', value)} options={[{ value: 'expired', label: 'Kedaluwarsa' }, { value: 'due7', label: 'Jatuh tempo 0-7 hari' }, { value: 'due14', label: 'Jatuh tempo 8-14 hari' }, { value: 'due30', label: 'Jatuh tempo 15-30 hari' }]} placeholder="Semua covernote" /></div>
                     <div className="grid gap-2"><label className="text-sm font-medium">Dokumen agunan</label><SimSelect ariaLabel="Dokumen agunan" value={data.doc} onChange={(value) => setData('doc', value)} options={[
                         { value: 'menunggu_verifikasi', label: 'Menunggu verifikasi' },
@@ -177,7 +173,6 @@ export default function OrdersIndex({
                                         <td className="px-4 py-3"><SlaInfo dueAt={order.sla_due_at} state={order.sla_state} /></td>
                                         <td className="px-4 py-3">
                                             <div>{order.documents_count} file / {order.collaterals_count} agunan</div>
-                                            <div className="mt-1 text-muted-foreground">{order.handovers_count} handover fisik</div>
                                         </td>
                                         <td className="px-4 py-3"><SimStatusBadge label={order.payment_status} tone={toneForStatus(order.payment_status)} /></td>
                                         <td className="px-4 py-3">{order.created_at}</td>

@@ -48,7 +48,6 @@ class DashboardController extends Controller
                 'overdue_sla' => (clone $activeOrders)->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->count(),
                 'due_soon_sla' => (clone $visibleCollaterals)->whereBetween('sla_due_at', [now(), now()->addDays(7)])->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
                 'expired_covernotes' => (clone $visibleCollaterals)->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
-                'pending_handovers' => (clone $visibleCollaterals)->where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereDoesntHave('handovers')->whereHas('order', fn ($query) => $query->whereNotIn('status', $closedStatuses))->count(),
                 'pending_final_validation' => (clone $visibleCollaterals)->where('doc_status', TrackBDocStatus::FinalDiunggah->value)->count(),
                 'total_orders' => $totalOrders,
                 'completion_rate' => $totalOrders > 0 ? round(($completedOrders / $totalOrders) * 100) : 0,
@@ -80,7 +79,6 @@ class DashboardController extends Controller
                     ->where('covernote_status', TrackCCovernoteStatus::Kedaluwarsa->value)
                     ->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
                 'overdueSla' => $this->riskCollaterals(fn ($query) => $query->whereHas('jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
-                'pendingHandovers' => $this->riskCollaterals(fn ($query) => $query->where('doc_status', TrackBDocStatus::FinalDivalidasi->value)->whereDoesntHave('handovers')->whereHas('order', fn ($orderQuery) => $orderQuery->whereNotIn('status', $closedStatuses)), $request->user()),
             ],
             'notaryPerformance' => (clone $visibleOrders)
                 ->select('notaries.id', 'notaries.name')
@@ -322,9 +320,7 @@ class DashboardController extends Controller
     private function paymentFunnel(User $user): array
     {
         return [
-            ['label' => 'Diajukan', 'total' => PaymentRequest::where('status', TrackDPaymentStatus::Diajukan->value)->whereHas('order', fn ($query) => $query->submitted()->visibleTo($user))->count()],
-            ['label' => 'Diverifikasi', 'total' => PaymentRequest::where('status', TrackDPaymentStatus::DiverifikasiAdmin->value)->whereHas('order', fn ($query) => $query->submitted()->visibleTo($user))->count()],
-            ['label' => 'Disetujui', 'total' => PaymentRequest::where('status', TrackDPaymentStatus::Disetujui->value)->whereHas('order', fn ($query) => $query->submitted()->visibleTo($user))->count()],
+            ['label' => 'Menunggu pemeriksaan & pembayaran', 'total' => PaymentRequest::whereIn('status', [TrackDPaymentStatus::Diajukan->value, TrackDPaymentStatus::DiverifikasiAdmin->value, TrackDPaymentStatus::Disetujui->value])->whereHas('order', fn ($query) => $query->submitted()->visibleTo($user))->count()],
             ['label' => 'Dibayar', 'total' => PaymentRequest::where('status', TrackDPaymentStatus::Dibayar->value)->whereHas('order', fn ($query) => $query->submitted()->visibleTo($user))->count()],
         ];
     }

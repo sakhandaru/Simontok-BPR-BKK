@@ -34,7 +34,7 @@ class ClearSimontokOrders extends Command
 
         DB::transaction(function (): void {
             DocumentArchive::query()
-                ->whereIn('documentable_type', [Order::class, 'App\\Models\\OrderCollateral', 'App\\Models\\OrderHandover'])
+                ->whereIn('documentable_type', [Order::class, 'App\\Models\\OrderCollateral'])
                 ->delete();
 
             Order::query()->delete();

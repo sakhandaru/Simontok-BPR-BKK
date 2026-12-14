@@ -27,17 +27,17 @@ export default function NotaryOrderTransition({
 }) {
     const [agreementOpened, setAgreementOpened] = useState(Boolean(agreement?.acknowledged));
     const [agreementConfirmed, setAgreementConfirmed] = useState(Boolean(agreement?.acknowledged));
-    const firstCollateral = order.collaterals?.[0];
     const initialFees = useMemo(
-        () => order.collaterals.flatMap((collateral: any) => {
+        () => order.collaterals.flatMap((collateral: any) => (collateral.jobs ?? []).flatMap((job: any) => {
             const savedSteps = stepFees
-                .filter((fee: any) => Number(fee.order_collateral_id) === Number(collateral.id))
+                .filter((fee: any) => Number(fee.order_collateral_job_id) === Number(job.id))
                 .map((fee: any) => ({ ...fee, amount: Number(fee.amount ?? 0) }));
-            const sourceSteps = savedSteps.length > 0 ? savedSteps : (collateral.job_type?.steps ?? [])
+            const sourceSteps = savedSteps.length > 0 ? savedSteps : (job.job_type?.steps ?? [])
                 .filter((step: any) => step.is_active !== false)
                 .map((step: any) => ({
                     id: null,
                     order_collateral_id: collateral.id,
+                    order_collateral_job_id: job.id,
                     job_type_step_id: step.id,
                     step_name: step.name,
                     amount: 0,
@@ -46,14 +46,15 @@ export default function NotaryOrderTransition({
             const savedFinal = sourceSteps.find((step: any) => String(step.step_name ?? '').trim().toLowerCase() === 'selesai');
 
             return [...regularSteps, {
-                ...(savedFinal ?? { id: null, order_collateral_id: collateral.id }),
+                ...(savedFinal ?? { id: null, order_collateral_id: collateral.id, order_collateral_job_id: job.id }),
                 order_collateral_id: collateral.id,
+                order_collateral_job_id: job.id,
                 job_type_step_id: null,
                 step_name: 'Selesai',
                 amount: 0,
                 is_auto_final: true,
             }];
-        }),
+        })),
         [order.collaterals, stepFees],
     );
     const fees = useForm({ fees: initialFees });
@@ -63,7 +64,7 @@ export default function NotaryOrderTransition({
     const covernoteReady = Boolean(order.covernote_start && order.covernote_end && order.covernote_file_path);
     const feesComplete = fees.data.fees.length > 0
         && fees.data.fees.every((fee: any) => fee.step_name.trim() !== '' && fee.amount !== '' && fee.amount !== null && fee.amount !== undefined)
-        && order.collaterals.every((collateral: any) => fees.data.fees.some((fee: any) => Number(fee.order_collateral_id) === collateral.id));
+        && order.collaterals.every((collateral: any) => (collateral.jobs ?? []).every((job: any) => fees.data.fees.some((fee: any) => Number(fee.order_collateral_job_id) === Number(job.id))));
     const stepTotal = fees.data.fees.reduce((sum: number, fee: any) => sum + Number(fee.amount || 0), 0);
 
     const acknowledgeAgreement = () => {
@@ -82,12 +83,20 @@ export default function NotaryOrderTransition({
         fees.setData('fees', fees.data.fees.map((fee: any, feeIndex: number) => feeIndex === index ? { ...fee, [key]: value } : fee));
     };
 
+    const updateFeeJob = (index: number, jobId: number) => {
+        const collateral = order.collaterals.find((item: any) => item.jobs?.some((job: any) => Number(job.id) === jobId));
+        fees.setData('fees', fees.data.fees.map((fee: any, feeIndex: number) => feeIndex === index
+            ? { ...fee, order_collateral_job_id: jobId, order_collateral_id: Number(collateral?.id ?? fee.order_collateral_id), job_type_step_id: null }
+            : fee));
+    };
+
     const addFee = () => {
         const next = [...fees.data.fees];
         const finalIndex = next.findIndex((fee: any) => fee.is_auto_final);
         next.splice(finalIndex < 0 ? next.length : finalIndex, 0, {
             id: null,
-            order_collateral_id: Number(firstCollateral?.id),
+            order_collateral_id: Number(order.collaterals?.[0]?.id),
+            order_collateral_job_id: Number(order.collaterals?.[0]?.jobs?.[0]?.id),
             job_type_step_id: null,
             step_name: '',
             amount: 0,
@@ -223,9 +232,9 @@ export default function NotaryOrderTransition({
                             <div className="divide-y rounded-md border">
                                 {fees.data.fees.map((fee: any, index: number) => fee.is_auto_final ? null : (
                                     <div key={fee.id ?? `new-${index}`} className="grid gap-3 p-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
-                                        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.8fr)]">
+                                        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)]">
                                             <div className="grid gap-1"><Label>{fee.is_auto_final ? 'Langkah otomatis' : 'Nama langkah'}</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">Selesai</div> : <Input value={fee.step_name} onChange={(event) => updateFee(index, 'step_name', event.target.value)} placeholder="Contoh: Pemeriksaan dokumen" />}</div>
-                                            <div className="grid gap-1"><Label>Agunan</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{order.collaterals.find((item: any) => Number(item.id) === Number(fee.order_collateral_id))?.nama_agunan || 'Jenis agunan'}</div> : <SimSelect value={String(fee.order_collateral_id)} onChange={(value) => updateFee(index, 'order_collateral_id', Number(value))} options={order.collaterals.map((item: any) => ({ value: String(item.id), label: `${item.nama_agunan || 'Jenis agunan'} - ${item.agunan_id || `AGN-${item.id}`}` }))} placeholder="Pilih agunan" />}</div>
+                                            <div className="grid gap-1"><Label>Pekerjaan</Label>{fee.is_auto_final ? <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{jobLabel(order, fee.order_collateral_job_id)}</div> : <SimSelect value={String(fee.order_collateral_job_id)} onChange={(value) => updateFeeJob(index, Number(value))} options={order.collaterals.flatMap((item: any) => (item.jobs ?? []).map((job: any) => ({ value: String(job.id), label: `${job.job_type?.name ?? 'Pekerjaan'} · ${item.nama_agunan || item.agunan_id || `AGN-${item.id}`}` })))} placeholder="Pilih pekerjaan" />}</div>
                                         </div>
                                         {fee.is_auto_final ? <div className="grid gap-1"><Label>Nominal</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Rp 0</div></div> : canEditTransition ? <div className="grid gap-1"><Label>Nominal</Label><RupiahInput value={fee.amount} onChange={(value) => updateFee(index, 'amount', value)} /></div> : <div className="font-medium">{money(fee.amount)}</div>}
                                         {canEditTransition && !fee.is_auto_final && <div className="flex items-center gap-1"><Button type="button" size="icon" variant="outline" aria-label="Naikkan langkah" disabled={index === 0} onClick={() => moveFee(index, -1)}><ArrowUp className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label="Turunkan langkah" disabled={index === fees.data.fees.length - 1 || fees.data.fees[index + 1]?.is_auto_final} onClick={() => moveFee(index, 1)}><ArrowDown className="size-4" /></Button><Button type="button" size="icon" variant="outline" aria-label={`Hapus ${fee.step_name || 'langkah'}`} onClick={() => removeFee(index)}><Trash2 className="size-4" /></Button></div>}
@@ -274,6 +283,14 @@ function Info({ label, value }: { label: string; value?: string | null }) {
 
 function dateInput(value?: string | null) {
     return value?.slice(0, 10) ?? '';
+}
+
+function jobLabel(order: any, jobId: number | string) {
+    for (const collateral of order.collaterals ?? []) {
+        const job = (collateral.jobs ?? []).find((item: any) => Number(item.id) === Number(jobId));
+        if (job) return `${job.job_type?.name ?? 'Pekerjaan'} · ${collateral.nama_agunan || collateral.agunan_id || `AGN-${collateral.id}`}`;
+    }
+    return 'Pekerjaan';
 }
 
 function dateOnly(value?: string | null) {

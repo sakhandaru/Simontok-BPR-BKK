@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Order;
 use App\Models\OrderCollateral;
-use App\Models\OrderHandover;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -69,7 +68,7 @@ class ProductionUsersAndOrdersResetSeeder extends Seeder
     private function deleteOrderArtifacts(): void
     {
         foreach ([
-            'payments', 'payment_requests', 'order_handovers', 'order_documents',
+            'payments', 'payment_requests', 'order_documents',
             'order_checklists', 'order_progress', 'order_revisions', 'order_status_histories',
             'order_step_fees', 'order_collateral_jobs', 'order_collaterals', 'covernote_extensions',
             'document_requests', 'notification_deliveries', 'notifications', 'orders',
@@ -84,7 +83,6 @@ class ProductionUsersAndOrdersResetSeeder extends Seeder
                 ->whereIn('documentable_type', [
                     Order::class,
                     OrderCollateral::class,
-                    OrderHandover::class,
                     Payment::class,
                 ])
                 ->delete();
