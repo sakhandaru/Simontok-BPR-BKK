@@ -144,7 +144,7 @@ export default function NotaryOrdersShow({
             selectedProgressSteps[selectedProgressSteps.length - 1];
     const missingInitialDocuments = order.collaterals.flatMap(
         (collateral: any) =>
-            (collateral.checklists ?? [])
+            groupNotaryChecklistItems(collateral.checklists ?? [])
                 .filter(
                     (checklist: any) =>
                         checklist.document_checklist?.is_active !== false &&
@@ -437,7 +437,7 @@ export default function NotaryOrdersShow({
                                             ))}
                                         </div>
                                         <div className="mt-3 grid gap-2 md:grid-cols-2">
-                                            {(collateral.checklists ?? [])
+                                            {groupNotaryChecklistItems(collateral.checklists ?? [])
                                                 .filter(
                                                     (checklist: any) =>
                                                         checklist.is_required === true ||
@@ -1732,6 +1732,26 @@ function checklistNameForDocument(
             return checklist.document_checklist.name;
     }
     return null;
+}
+
+function groupNotaryChecklistItems(items: any[]) {
+    const groups = new Map<string, any[]>();
+    for (const item of items) {
+        const name = String(item.document_checklist?.name ?? '').trim();
+        const key = name.toLocaleLowerCase('id-ID');
+        if (!key) continue;
+        groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+
+    return [...groups.entries()].map(([key, group]) => {
+        const withDocument = group.find((item) => item.order_document);
+        return {
+            ...(withDocument ?? group[0]),
+            id: `shared-${key}`,
+            is_required: group.some((item) => item.is_required),
+            order_document: withDocument?.order_document ?? null,
+        };
+    });
 }
 
 function money(value?: string | number | null) {
