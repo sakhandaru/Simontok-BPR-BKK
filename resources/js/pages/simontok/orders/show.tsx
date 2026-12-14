@@ -417,6 +417,9 @@ export default function OrdersShow({
         draft.data.collaterals.every((item) => item.nama_agunan && item.jobs.length > 0 && item.jobs.every((job) => job.job_type_id)),
     );
     const checklistOrder = order;
+    const orderSupportingDocuments = (order.documents ?? []).filter(
+        (document: any) => document.document_type !== 'final',
+    );
     const selectedJobTypeIds = draft.data.collaterals.flatMap((collateral) => collateral.jobs.map((job) => Number(job.job_type_id))).filter(Boolean);
     const effectiveRequiredDocumentIds = selectedJobTypeIds.length > 0
         ? documentChecklists.filter((document) => (document.job_type_ids ?? [document.job_type_id]).some((jobTypeId) => selectedJobTypeIds.includes(Number(jobTypeId)))).map((document) => document.id)
@@ -1403,22 +1406,49 @@ export default function OrdersShow({
                             <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="p-3 md:p-4">
-                            {order.documents.filter(
-                                (document: any) =>
-                                    document.document_type !== 'final',
-                            ).length === 0 ? (
+                            {orderSupportingDocuments.length === 0 ? (
                                 <div className="px-1 py-8 text-center text-sm text-muted-foreground">
                                     Belum ada dokumen.
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-3">
-                                    {order.documents
-                                        .filter(
-                                            (document: any) =>
-                                                document.document_type !==
-                                                'final',
-                                        )
-                                        .map((document: any) => {
+                                <>
+                                    <div className="grid gap-2 md:hidden">
+                                        {orderSupportingDocuments.map((document: any) => {
+                                            const documentName =
+                                                document.display_name ||
+                                                checklistNameForDocument(order, document.id) ||
+                                                documentTypeLabel(document.document_type);
+                                            const previewUrl = `/orders/${order.id}/documents/${document.id}/preview`;
+                                            const downloadUrl = `/orders/${order.id}/documents/${document.id}/download`;
+                                            const documentContext = document.job?.job_type?.name
+                                                ?? document.collateral?.nama_agunan
+                                                ?? document.collateral?.job_type?.name;
+
+                                            return (
+                                                <article key={`mobile-${document.id}`} className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md border bg-card p-3">
+                                                    <span className="flex size-11 flex-col items-center justify-center rounded-md border bg-muted/20 text-muted-foreground">
+                                                        <FileText className="size-4" />
+                                                        <span className="text-[9px] font-medium uppercase">PDF</span>
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <h3 className="truncate text-sm font-medium" title={documentName}>{documentName}</h3>
+                                                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{document.document_type === 'lainnya' ? 'Dokumen susulan' : documentTypeLabel(document.document_type)} · v{document.version} · {formatBytes(document.file_size)}</p>
+                                                        {documentContext && <p className="mt-0.5 truncate text-xs text-muted-foreground">{documentContext}</p>}
+                                                    </div>
+                                                    <div className="flex shrink-0 items-center gap-1">
+                                                        <a href={previewUrl} target="_blank" rel="noreferrer" className="sim-icon-button size-10" aria-label={`Lihat ${documentName}`} title={`Lihat ${documentName}`}>
+                                                            <Eye className="size-4" />
+                                                        </a>
+                                                        <a href={downloadUrl} className="sim-icon-button size-10" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
+                                                            <Download className="size-4" />
+                                                        </a>
+                                                    </div>
+                                                </article>
+                                            );
+                                        })}
+                                    </div>
+                                    <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-3">
+                                    {orderSupportingDocuments.map((document: any) => {
                                         const documentName =
                                             document.display_name ||
                                             checklistNameForDocument(
@@ -1540,6 +1570,7 @@ export default function OrdersShow({
                                         );
                                         })}
                                 </div>
+                                </>
                             )}
                         </div>
                     </details>

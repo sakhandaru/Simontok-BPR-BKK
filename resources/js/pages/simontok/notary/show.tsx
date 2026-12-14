@@ -1143,49 +1143,36 @@ export default function NotaryOrdersShow({
                                 </div>
                             ) : (
                                 <>
-                                    <div className="grid grid-cols-2 gap-2 md:hidden">
+                                    <div className="grid gap-2 md:hidden">
                                         {supportingDocuments.map((document: any) => {
                                             const documentName =
                                                 document.display_name ||
                                                 checklistNameForDocument(order, document.id) ||
                                                 documentTypeLabel(document.document_type);
                                             const previewUrl = `/notary/orders/${order.id}/documents/${document.id}/preview`;
-                                            const thumbnailUrl = `${previewUrl}#toolbar=0&view=Fit`;
                                             const downloadUrl = `/notary/orders/${order.id}/documents/${document.id}/download`;
+                                            const documentContext = document.job?.job_type?.name
+                                                ?? document.collateral?.nama_agunan
+                                                ?? document.collateral?.job_type?.name;
 
                                             return (
-                                                <article key={`mobile-${document.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card">
-                                                    <a href={previewUrl} target="_blank" rel="noreferrer" className="relative block h-28 overflow-hidden border-b bg-muted/20" aria-label={`Buka preview ${documentName}`}>
-                                                        <iframe src={thumbnailUrl} title={`Preview ${documentName}`} className="pointer-events-none h-full w-full bg-white" />
-                                                        <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-background/90 px-2 py-1.5 text-[11px] font-medium">
-                                                            <Eye className="size-3.5 shrink-0" />
-                                                            <span className="truncate">Buka preview</span>
-                                                        </span>
-                                                    </a>
-                                                    <div className="space-y-2 p-2.5">
-                                                        <div className="flex min-w-0 items-start gap-2">
-                                                            <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                                                            <div className="min-w-0">
-                                                                <h3 className="truncate text-xs font-medium" title={documentName}>{documentName}</h3>
-                                                                <p className="mt-0.5 text-[11px] text-muted-foreground">{document.document_type === 'lainnya' ? 'Dokumen susulan' : documentTypeLabel(document.document_type)}</p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="grid gap-1 text-[11px]">
-                                                            <div>
-                                                                <div className="text-muted-foreground">Agunan</div>
-                                                                <div className="mt-0.5 truncate">{document.collateral?.job_type?.name ?? '-'}</div>
-                                                            </div>
-                                                            <div>
-                                                                <div className="text-muted-foreground">Versi / ukuran</div>
-                                                                <div className="mt-0.5">v{document.version} · {formatBytes(document.file_size)}</div>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex items-center justify-between gap-1.5 border-t pt-2 text-[11px] text-muted-foreground">
-                                                            <span className="truncate">{document.uploader?.name ?? 'Notaris'} · {formatTimelineDate(document.created_at)}</span>
-                                                            <a href={downloadUrl} className="sim-icon-button min-h-11 min-w-11" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
-                                                                <Download className="size-4" />
-                                                            </a>
-                                                        </div>
+                                                <article key={`mobile-${document.id}`} className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md border bg-card p-3">
+                                                    <span className="flex size-11 flex-col items-center justify-center rounded-md border bg-muted/20 text-muted-foreground">
+                                                        <FileText className="size-4" />
+                                                        <span className="text-[9px] font-medium uppercase">PDF</span>
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <h3 className="truncate text-sm font-medium" title={documentName}>{documentName}</h3>
+                                                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{document.document_type === 'lainnya' ? 'Dokumen susulan' : documentTypeLabel(document.document_type)} · v{document.version} · {formatBytes(document.file_size)}</p>
+                                                        {documentContext && <p className="mt-0.5 truncate text-xs text-muted-foreground">{documentContext}</p>}
+                                                    </div>
+                                                    <div className="flex shrink-0 items-center gap-1">
+                                                        <a href={previewUrl} target="_blank" rel="noreferrer" className="sim-icon-button size-10" aria-label={`Lihat ${documentName}`} title={`Lihat ${documentName}`}>
+                                                            <Eye className="size-4" />
+                                                        </a>
+                                                        <a href={downloadUrl} className="sim-icon-button size-10" aria-label={`Unduh ${documentName}`} title={`Unduh ${documentName}`}>
+                                                            <Download className="size-4" />
+                                                        </a>
                                                     </div>
                                                 </article>
                                             );

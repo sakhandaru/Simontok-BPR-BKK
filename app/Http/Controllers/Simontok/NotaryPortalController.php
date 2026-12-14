@@ -164,6 +164,7 @@ class NotaryPortalController extends Controller
             'progress.user:id,name',
             'documents.uploader:id,name',
             'documents.collateral.jobType:id,name',
+            'documents.job.jobType:id,name',
             'paymentRequest.payments.uploader:id,name',
             'statusHistories' => fn ($query) => $query->latest('created_at'),
         ]);
