@@ -1150,12 +1150,13 @@ export default function NotaryOrdersShow({
                                                 checklistNameForDocument(order, document.id) ||
                                                 documentTypeLabel(document.document_type);
                                             const previewUrl = `/notary/orders/${order.id}/documents/${document.id}/preview`;
+                                            const thumbnailUrl = `${previewUrl}#toolbar=0&view=Fit`;
                                             const downloadUrl = `/notary/orders/${order.id}/documents/${document.id}/download`;
 
                                             return (
                                                 <article key={`mobile-${document.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card">
                                                     <a href={previewUrl} target="_blank" rel="noreferrer" className="relative block h-28 overflow-hidden border-b bg-muted/20" aria-label={`Buka preview ${documentName}`}>
-                                                        <iframe src={previewUrl} title={`Preview ${documentName}`} className="pointer-events-none h-full w-full bg-white" />
+                                                        <iframe src={thumbnailUrl} title={`Preview ${documentName}`} className="pointer-events-none h-full w-full bg-white" />
                                                         <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-background/90 px-2 py-1.5 text-[11px] font-medium">
                                                             <Eye className="size-3.5 shrink-0" />
                                                             <span className="truncate">Buka preview</span>
@@ -1202,6 +1203,7 @@ export default function NotaryOrdersShow({
                                                 document.document_type,
                                             );
                                         const previewUrl = `/notary/orders/${order.id}/documents/${document.id}/preview`;
+                                        const thumbnailUrl = `${previewUrl}#toolbar=0&view=Fit`;
                                         const downloadUrl = `/notary/orders/${order.id}/documents/${document.id}/download`;
 
                                         return (
@@ -1217,7 +1219,7 @@ export default function NotaryOrdersShow({
                                                     aria-label={`Preview ${documentName}`}
                                                 >
                                                     <iframe
-                                                        src={previewUrl}
+                                                        src={thumbnailUrl}
                                                         title={`Preview ${documentName}`}
                                                         className="pointer-events-none h-full w-full bg-white"
                                                     />

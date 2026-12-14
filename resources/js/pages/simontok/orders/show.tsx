@@ -1429,6 +1429,7 @@ export default function OrdersShow({
                                                 document.document_type,
                                             );
                                         const previewUrl = `/orders/${order.id}/documents/${document.id}/preview`;
+                                        const thumbnailUrl = `${previewUrl}#toolbar=0&view=Fit`;
                                         const downloadUrl = `/orders/${order.id}/documents/${document.id}/download`;
 
                                         return (
@@ -1444,7 +1445,7 @@ export default function OrdersShow({
                                                     aria-label={`Preview ${documentName}`}
                                                 >
                                                     <iframe
-                                                        src={previewUrl}
+                                                        src={thumbnailUrl}
                                                         title={`Preview ${documentName}`}
                                                         className="pointer-events-none h-full w-full bg-white"
                                                     />
