@@ -827,33 +827,19 @@ export default function OrdersShow({
                                 <div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start) || '-'} sampai {dateOnly(order.covernote_end) || '-'}</div>
                                 <div className="mt-1 text-xs text-muted-foreground">{order.covernote_file_path ? 'PDF covernote tersimpan di arsip order' : 'Covernote belum dibuat'}</div>
                             </div>
-                            {order.covernote_file_path && (
-                                <Button type="button" variant="outline" asChild>
-                                    <a href={`/orders/${order.id}/covernote/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" /> Buka preview</a>
+                            <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                                {order.covernote_file_path && (
+                                    <Button type="button" variant="outline" asChild>
+                                        <a href={`/orders/${order.id}/covernote/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" /> Buka preview</a>
+                                    </Button>
+                                )}
+                                <Button type="button" onClick={approveCovernote}>
+                                    <BadgeCheck className="size-4" />
+                                    Setujui biaya dan langkah
                                 </Button>
-                            )}
+                            </div>
                         </div>
                     </section>
-                )}
-
-                {canApproveCovernote && (
-                    <div className="sim-panel flex flex-wrap items-center justify-between gap-4 p-4">
-                        <div>
-                            <div className="font-medium">Biaya menunggu persetujuan</div>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Setelah biaya disetujui, covernote order otomatis disetujui.
-                            </p>
-                        </div>
-                        <div className="flex justify-end">
-                            <Button
-                                type="button"
-                                onClick={approveCovernote}
-                            >
-                                <BadgeCheck className="size-4" />
-                                Setujui biaya
-                            </Button>
-                        </div>
-                    </div>
                 )}
 
                 {canCancelOrder && cancelOpen && (
