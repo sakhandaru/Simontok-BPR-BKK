@@ -1575,6 +1575,10 @@ function NotaryActivityDrawer({
                                 ?.sort((left: any, right: any) => Number(left.sort_order ?? 0) - Number(right.sort_order ?? 0))
                                 ?.map((step: any) => step.name) ?? [];
                             const isFinal = stepNames.at(-1)?.toLowerCase() === String(item.status ?? '').toLowerCase();
+                            const kendalaItems = String(item.kendala ?? '')
+                                .split(/\r?\n/)
+                                .map((entry: string) => entry.trim())
+                                .filter(Boolean);
 
                             return (
                                 <div key={item.id} className="grid min-w-0 gap-2 p-3 text-sm">
@@ -1585,7 +1589,25 @@ function NotaryActivityDrawer({
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
                                             <div className="mt-1 break-words text-xs text-muted-foreground">{item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}</div>
                                             {item.catatan && <p className="mt-1 break-words text-xs text-muted-foreground">{item.catatan}</p>}
-                                            {item.kendala && <p className="mt-1 whitespace-pre-line break-words text-xs text-amber-700 dark:text-amber-400"><span className="font-medium">Kendala:</span> {item.kendala}</p>}
+                                            {kendalaItems.length > 0 && (
+                                                <div className="mt-2 rounded-md border bg-muted/20 p-2.5">
+                                                    <div className="mb-1.5 text-xs font-medium">Riwayat kendala ({kendalaItems.length})</div>
+                                                    <div className="space-y-2">
+                                                        {kendalaItems.map((entry: string, index: number) => {
+                                                            const separatorIndex = entry.indexOf(' — ');
+                                                            const timestamp = separatorIndex >= 0 ? entry.slice(0, separatorIndex) : null;
+                                                            const description = separatorIndex >= 0 ? entry.slice(separatorIndex + 3) : entry;
+
+                                                            return (
+                                                                <div key={`${item.id}-kendala-${index}`} className="border-t pt-2 first:border-t-0 first:pt-0">
+                                                                    {timestamp && <time className="block text-[11px] text-muted-foreground">{timestamp}</time>}
+                                                                    <p className="break-words text-xs">{description}</p>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
                                             <p className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</p>
                                             {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             <div className="mt-2 flex flex-wrap gap-2">
