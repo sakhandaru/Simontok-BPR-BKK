@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SimPageHeader } from '@/components/sim-page-header';
 import { SimKpiCard } from '@/components/sim-kpi-card';
-import { SimSelect } from '@/components/sim-select';
+import { SimSearchableSelect } from '@/components/sim-searchable-select';
 import { SimStatusBadge, toneForStatus } from '@/components/sim-status-badge';
 import { SimTable } from '@/components/sim-table';
 import { SimPagination, type SimPaginationLink } from '@/components/sim-pagination';
@@ -281,10 +281,10 @@ export default function ReportsIndex({
                 <form onSubmit={(event) => { event.preventDefault(); applyReportFilters(data); }} aria-label="Filter laporan" className="mb-4 rounded-md border border-border bg-card">
                     <div className={`grid gap-2.5 p-2.5 md:grid-cols-2 md:p-3 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_0.8fr_0.8fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_0.8fr_0.8fr_auto]'} lg:items-end`}>
                         {!filters.branch_id && <ReportField label="Cabang">
-                            <SimSelect className="!h-9" value={data.branch_id} onChange={(value) => { const nextData = { ...data, branch_id: value }; setData('branch_id', value); applyReportFilters(nextData); }} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
+                            <SimSearchableSelect className="!h-9" ariaLabel="Cabang" searchPlaceholder="Cari cabang..." value={data.branch_id} onChange={(value) => { const nextData = { ...data, branch_id: value }; setData('branch_id', value); applyReportFilters(nextData); }} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
                         </ReportField>}
                         <ReportField label="Notaris">
-                            <SimSelect className="!h-9" value={data.notary_id} onChange={(value) => { const nextData = { ...data, notary_id: value }; setData('notary_id', value); applyReportFilters(nextData); }} options={notaries.map((notary) => ({ value: String(notary.id), label: notary.name }))} placeholder="Semua notaris" />
+                            <SimSearchableSelect className="!h-9" ariaLabel="Notaris" searchPlaceholder="Cari notaris..." value={data.notary_id} onChange={(value) => { const nextData = { ...data, notary_id: value }; setData('notary_id', value); applyReportFilters(nextData); }} options={notaries.map((notary) => ({ value: String(notary.id), label: `${notary.name}` }))} placeholder="Semua notaris" />
                         </ReportField>
                         <ReportField label="Mulai"><Input className="h-9" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => { const nextData = { ...data, date_from: event.target.value }; setData('date_from', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
                         <ReportField label="Sampai"><Input className="h-9" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => { const nextData = { ...data, date_to: event.target.value }; setData('date_to', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
