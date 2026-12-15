@@ -138,10 +138,14 @@ class ReportController extends Controller
             'notary_id' => ['nullable', 'integer', 'exists:notaries,id'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'branch_sort' => ['nullable', 'in:code,total_orders,active_orders,completed_orders,completion_rate,risk_orders'],
+            'branch_direction' => ['nullable', 'in:asc,desc'],
         ]);
         $isGlobalScope = $branchScopeId === null
             && $request->query('scope') === 'global'
             && !($filters['branch_id'] ?? null);
+        $branchSort = $filters['branch_sort'] ?? 'total_orders';
+        $branchDirection = $filters['branch_direction'] ?? 'desc';
 
         $orders = Order::query()->submitted()->visibleTo($request->user())
             ->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value)
@@ -280,6 +284,7 @@ class ReportController extends Controller
             'branchDirectory' => $branchDirectory,
             'branchTrendMonths' => $trendMonths->all(),
             'branchMonthlyTrend' => $branchMonthlyTrend,
+            'branchTableSort' => ['key' => $branchSort, 'direction' => $branchDirection],
             'notaries' => Notary::when($branchScopeId, fn ($query, int $branchId) => $query->whereHas('branches', fn ($query) => $query->whereKey($branchId)->where('branch_notary.is_active', true)))->orderBy('name')->get(['id', 'name']),
             'summary' => [
                 'total_orders' => $totalOrders,
@@ -303,16 +308,25 @@ class ReportController extends Controller
                 ->selectRaw('COUNT(orders.id) as total_orders')
                 ->selectRaw('SUM(CASE WHEN orders.status NOT IN (?, ?, ?) THEN 1 ELSE 0 END) as active_orders', $closedStatuses)
                 ->selectRaw('SUM(CASE WHEN orders.status = ? THEN 1 ELSE 0 END) as completed_orders', [TrackAStatus::Selesai->value])
+                ->selectRaw('CASE WHEN COUNT(orders.id) > 0 THEN ROUND(SUM(CASE WHEN orders.status = ? THEN 1 ELSE 0 END) * 100.0 / COUNT(orders.id)) ELSE 0 END as completion_rate', [TrackAStatus::Selesai->value])
                 ->selectRaw('SUM(CASE WHEN orders.risk_flag = 1 THEN 1 ELSE 0 END) as risk_orders')
                 ->join('branches', 'branches.id', '=', 'orders.branch_id')
                 ->groupBy('branches.id', 'branches.code', 'branches.name')
+                ->orderBy([
+                    'code' => 'branches.code',
+                    'total_orders' => 'total_orders',
+                    'active_orders' => 'active_orders',
+                    'completed_orders' => 'completed_orders',
+                    'completion_rate' => 'completion_rate',
+                    'risk_orders' => 'risk_orders',
+                ][$branchSort], $branchDirection)
                 ->orderBy('branches.code')
                 ->paginate(10)->withQueryString()->through(function ($row) {
                     $row->total_orders = (int) $row->total_orders;
                     $row->active_orders = (int) $row->active_orders;
                     $row->completed_orders = (int) $row->completed_orders;
                     $row->risk_orders = (int) $row->risk_orders;
-                    $row->completion_rate = $row->total_orders > 0 ? (int) round(($row->completed_orders / $row->total_orders) * 100) : 0;
+                    $row->completion_rate = (int) $row->completion_rate;
 
                     return $row;
                 }),

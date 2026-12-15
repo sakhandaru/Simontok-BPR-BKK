@@ -1,6 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowDown,
+    ArrowDownUp,
+    ArrowUp,
     Building2,
     CalendarDays,
     ChevronRight,
@@ -32,6 +35,8 @@ type Option = { id: number; code?: string; name: string };
 type ReportTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 type PaginatedRows<T> = { data: T[]; links: SimPaginationLink[] };
 type ExportType = 'overall' | 'branches' | 'notaries' | 'debtors' | 'orders' | 'stalled';
+type BranchSortKey = 'code' | 'total_orders' | 'active_orders' | 'completed_orders' | 'completion_rate' | 'risk_orders';
+type SortDirection = 'asc' | 'desc';
 type ReportDebtor = {
     id: number;
     order_no: string;
@@ -72,6 +77,7 @@ export default function ReportsIndex({
     branchDirectory,
     branchTrendMonths,
     branchMonthlyTrend,
+    branchTableSort,
     byNotary,
     covernoteReport,
     outstandingOrders,
@@ -131,6 +137,7 @@ export default function ReportsIndex({
         completion_rate: number[];
         risk_orders: number[];
     }[];
+    branchTableSort: { key: BranchSortKey; direction: SortDirection };
     byNotary: PaginatedRows<{
         notary_id: number;
         legacy_id?: string | null;
@@ -196,6 +203,12 @@ export default function ReportsIndex({
         return `/reports/export?${params.toString()}`;
     };
     const exportAction = <ExportReportMenu onSelect={setPreviewType} />;
+    const sortBranches = (key: BranchSortKey) => {
+        const direction = branchTableSort.key === key
+            ? branchTableSort.direction === 'desc' ? 'asc' : 'desc'
+            : key === 'code' ? 'asc' : 'desc';
+        router.get(buildReportUrl(filters, { scope: 'global', view: 'branches', branch_sort: key, branch_direction: direction }), {}, { preserveScroll: true });
+    };
 
     if (!filters.branch_id && !globalScope) {
         return (
@@ -278,7 +291,7 @@ export default function ReportsIndex({
                 {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
-                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Grafik mini mengikuti filter tanggal dan menampilkan maksimal lima bulan." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Grafik mini mengikuti filter tanggal dan menampilkan maksimal lima bulan." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} sortState={branchTableSort} onSort={sortBranches} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
@@ -918,7 +931,7 @@ function ReportFolderCard({ href, code, name, ariaLabel }: { href: string; code:
 
 function buildReportUrl(
     filters: { branch_id: string; notary_id: string; date_from: string; date_to: string },
-    overrides: Partial<typeof filters> & { view?: string; scope?: string },
+    overrides: Partial<typeof filters> & { view?: string; scope?: string; branch_sort?: BranchSortKey; branch_direction?: SortDirection },
 ) {
     const params = new URLSearchParams();
     const values = { ...filters, ...overrides };
@@ -986,6 +999,8 @@ function DistributionTable({
     rows,
     branchTrendMonths,
     branchMonthlyTrend,
+    sortState,
+    onSort,
     firstLabel,
     firstValue,
     action,
@@ -993,6 +1008,8 @@ function DistributionTable({
     rows: PaginatedRows<any>;
     branchTrendMonths?: string[];
     branchMonthlyTrend?: { branch_id: number; total_orders: number[]; active_orders: number[]; completed_orders: number[]; completion_rate: number[]; risk_orders: number[] }[];
+    sortState?: { key: BranchSortKey; direction: SortDirection };
+    onSort?: (key: BranchSortKey) => void;
     firstLabel: string;
     firstValue: (row: any) => string;
     action?: (row: any) => ReactNode;
@@ -1005,14 +1022,14 @@ function DistributionTable({
         <>
             <div className="hidden max-h-[26rem] overflow-auto md:block">
                 <table className={`sim-table ${branchMonthlyTrend ? 'min-w-[880px]' : 'min-w-[520px]'}`}>
-                    <thead className="bg-muted/20 text-left text-xs text-muted-foreground">
+                    <thead className={`text-left text-xs text-muted-foreground ${branchMonthlyTrend ? 'bg-muted/50' : 'bg-muted/20'}`}>
                         <tr>
-                            <th>{firstLabel}</th>
-                            <th className="text-right">Total</th>
-                            <th className="text-right">Aktif</th>
-                            <th className="text-right">Selesai</th>
-                            <th className="text-right">Rasio</th>
-                            <th className="text-right">Risiko</th>
+                            <SortableHeader label={firstLabel} sortKey="code" sortState={sortState} onSort={onSort} />
+                            <SortableHeader label="Total" sortKey="total_orders" align="right" sortState={sortState} onSort={onSort} />
+                            <SortableHeader label="Aktif" sortKey="active_orders" align="right" sortState={sortState} onSort={onSort} />
+                            <SortableHeader label="Selesai" sortKey="completed_orders" align="right" sortState={sortState} onSort={onSort} />
+                            <SortableHeader label="Rasio" sortKey="completion_rate" align="right" sortState={sortState} onSort={onSort} />
+                            <SortableHeader label="Risiko" sortKey="risk_orders" align="right" sortState={sortState} onSort={onSort} />
                             {action && <th className="text-right">Aksi</th>}
                         </tr>
                     </thead>
@@ -1080,6 +1097,17 @@ function DistributionTable({
             <SimPagination links={rows.links} />
         </>
     );
+}
+
+function SortableHeader({ label, sortKey, align = 'left', sortState, onSort }: { label: string; sortKey: BranchSortKey; align?: 'left' | 'right'; sortState?: { key: BranchSortKey; direction: SortDirection }; onSort?: (key: BranchSortKey) => void }) {
+    const active = sortState?.key === sortKey;
+    const Icon = active ? sortState.direction === 'asc' ? ArrowUp : ArrowDown : ArrowDownUp;
+
+    return <th aria-sort={active ? sortState.direction === 'asc' ? 'ascending' : 'descending' : 'none'} className={align === 'right' ? 'text-right' : undefined}>
+        {onSort ? <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1.5 rounded-sm py-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+            <span>{label}</span><Icon className={`size-3.5 ${active ? 'text-foreground' : 'text-muted-foreground'}`} aria-hidden="true" />
+        </button> : label}
+    </th>;
 }
 
 function MiniAreaMetric({ value, values, months, label, tone = 'info', suffix = '' }: { value: number; values: number[]; months: string[]; label: string; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
