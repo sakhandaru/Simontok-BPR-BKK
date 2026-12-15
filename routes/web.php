@@ -68,7 +68,6 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:orders.approve')->post('orders/{order}/return-revision', [OrderController::class, 'returnForRevision'])->name('orders.return-revision');
     Route::middleware('permission:orders.cancel')->post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::middleware('permission:orders.manage')->post('orders/{order}/reassign-notary', [OrderController::class, 'reassignNotary'])->name('orders.reassign-notary');
-    Route::middleware('permission:orders.manage')->post('orders/{order}/close', [OrderController::class, 'close'])->name('orders.close');
     Route::middleware('permission:orders.create')->group(function () {
         Route::resource('orders', OrderController::class)->only(['create', 'store']);
     });

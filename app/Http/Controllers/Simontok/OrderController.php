@@ -321,12 +321,6 @@ class OrderController extends Controller
             'bank_account_name' => $order->notary?->bank_account_name,
         ] : null;
         $order->notary?->makeHidden(['bank_name', 'bank_account_number', 'bank_account_name']);
-        $canCloseOrder = $request->user()->hasPermission('orders.manage')
-            && in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true)
-            && $order->paymentRequest?->status === TrackDPaymentStatus::Dibayar
-            && ! $order->risk_flag
-            && $order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi);
-
         $temporaryDocuments = $request->user()->hasPermission('orders.manage') && $this->canEditDraft($order)
             ? TemporaryOrderDocuments::pending($order)->orderByDesc('updated_at')->get()
             : collect();
@@ -367,7 +361,6 @@ class OrderController extends Controller
             'canValidateProgress' => $request->user()->hasPermission('documents.validate') && ! $request->user()->notary_id,
             'canManageOrder' => $request->user()->hasPermission('orders.manage'),
             'canCancelOrder' => $request->user()->hasPermission('orders.cancel') && ! in_array($order->status, [TrackAStatus::Selesai, TrackAStatus::Dibatalkan], true),
-            'canCloseOrder' => $canCloseOrder,
             'stepFees' => $order->stepFees->map(fn ($fee) => [
                 'id' => $fee->id,
                 'order_collateral_id' => $fee->order_collateral_id,
@@ -798,25 +791,6 @@ class OrderController extends Controller
         Storage::disk('local')->delete($paths);
 
         return to_route('orders.index')->with('success', 'Draft order dibatalkan.');
-    }
-
-    public function close(Request $request, Order $order): RedirectResponse
-    {
-        $this->authorizeVisibleOrder($request, $order);
-        abort_unless($request->user()?->hasPermission('orders.manage'), 403);
-        abort_unless(in_array($order->status, [TrackAStatus::DokumenFinalDiunggah, TrackAStatus::DokumenFisikDiterima], true), 422, 'Order belum memenuhi tahap penutupan.');
-        $order->loadMissing('collaterals', 'paymentRequest');
-        OrderRisk::refresh($order);
-        abort_unless($order->collaterals->every(fn ($collateral) => $collateral->doc_status === TrackBDocStatus::FinalDivalidasi), 422, 'Seluruh dokumen final harus disetujui.');
-        abort_unless($order->paymentRequest?->status === TrackDPaymentStatus::Dibayar, 422, 'Pembayaran belum selesai.');
-        abort_unless(! $order->risk_flag, 422, 'Order berisiko belum dapat ditutup.');
-
-        $previousStatus = $order->status;
-        $order->update(['status' => TrackAStatus::Selesai]);
-        $order->statusHistories()->create(['track' => 'A', 'from_status' => $previousStatus->value, 'to_status' => TrackAStatus::Selesai->value, 'actor_type' => 'user', 'actor_id' => $request->user()->id, 'reason' => 'Seluruh kewajiban order selesai dan order ditutup Admin Legal.']);
-        Audit::record($request, 'orders', $order, 'close', 'Order ditutup setelah seluruh kewajiban selesai.');
-
-        return back()->with('success', 'Order ditutup.');
     }
 
     public function updateChecklist(Request $request, Order $order): RedirectResponse

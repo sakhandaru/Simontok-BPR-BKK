@@ -154,6 +154,13 @@ class WorkflowSeederTest extends TestCase
             ->assertRedirect();
         $this->assertSame('dibayar', $paymentRequest->fresh()->status->value);
         $this->assertSame(1, $paymentRequest->payments()->count());
+        $this->assertSame('selesai', $order->fresh()->status->value);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id,
+            'track' => 'A',
+            'from_status' => 'dokumen_final_diunggah',
+            'to_status' => 'selesai',
+        ]);
 
         $this->actingAs($legal)
             ->post(route('orders.payment-requests.pay', [$order, $paymentRequest]), [
@@ -163,23 +170,17 @@ class WorkflowSeederTest extends TestCase
         $this->assertSame(1, $paymentRequest->payments()->count());
     }
 
-    public function test_legal_can_close_paid_order(): void
+    public function test_manual_close_route_is_removed(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->seed(DemoFullDataSeeder::class);
 
-        $order = Order::where('status', 'selesai')->whereHas('paymentRequest', fn ($query) => $query->where('status', 'dibayar'))->firstOrFail();
-        $order->update(['status' => 'dokumen_final_diunggah']);
-        $order->collaterals()->update(['doc_status' => TrackBDocStatus::FinalDivalidasi, 'covernote_end' => now()->addMonth(), 'covernote_status' => 'aktif']);
-        $order->update(['risk_flag' => false]);
+        $order = Order::where('status', 'selesai')->firstOrFail();
         $legal = User::where('email', 'legal')->firstOrFail();
 
         $this->actingAs($legal)
-            ->post(route('orders.close', $order))
-            ->assertRedirect();
-
-        $this->assertSame('selesai', $order->fresh()->status->value);
-
+            ->post("/orders/{$order->id}/close")
+            ->assertNotFound();
     }
 
     public function test_notary_cannot_extend_before_order_covernote_exists(): void

@@ -25,7 +25,6 @@ class PaymentRequestController extends Controller
     {
         $this->authorizeInternal($request, $order);
         $this->ensureBelongsToOrder($order, $paymentRequest);
-        $this->ensurePaymentCanBeSettled($order);
 
         abort_unless(in_array($paymentRequest->status, [
             TrackDPaymentStatus::Diajukan,
@@ -39,6 +38,8 @@ class PaymentRequestController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $order, $paymentRequest, $data) {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensurePaymentCanBeSettled($order);
             $paymentRequest = PaymentRequest::whereKey($paymentRequest->id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array($paymentRequest->status, [
                 TrackDPaymentStatus::Diajukan,
@@ -86,6 +87,17 @@ class PaymentRequestController extends Controller
                 'reason' => 'Rincian tagihan disetujui dan pembayaran dicatat beserta bukti transaksi.',
             ]);
 
+            $previousOrderStatus = $order->status;
+            $order->update(['status' => TrackAStatus::Selesai]);
+            $order->statusHistories()->create([
+                'track' => 'A',
+                'from_status' => $previousOrderStatus->value,
+                'to_status' => TrackAStatus::Selesai->value,
+                'actor_type' => 'user',
+                'actor_id' => $request->user()->id,
+                'reason' => 'Pembayaran dicatat beserta bukti transaksi; order selesai.',
+            ]);
+
             Audit::record($request, 'payments', $paymentRequest, 'approve_and_record_payment', 'Admin Legal menyetujui rincian tagihan dan mencatat pembayaran beserta bukti transaksi.', [
                 'before' => ['status' => $before->value],
                 'after' => $paymentRequest->fresh()->only(['nominal', 'status', 'verified_by', 'verified_at', 'approved_by', 'approved_at', 'paid_at']),
@@ -93,10 +105,14 @@ class PaymentRequestController extends Controller
                 'catatan' => $data['catatan'] ?? null,
             ]);
 
-            InAppNotification::forNotary($order, 'Pembayaran dicatat', "Pembayaran order {$order->order_no} sudah dicatat Admin Legal.");
+            Audit::record($request, 'orders', $order, 'close', 'Order selesai otomatis setelah pembayaran dicatat beserta bukti transaksi.', [
+                'from_status' => $previousOrderStatus->value,
+            ]);
+
+            InAppNotification::forNotary($order, 'Order selesai', "Pembayaran order {$order->order_no} sudah dicatat dan order selesai.");
         });
 
-        return back()->with('success', 'Rincian tagihan disetujui dan pembayaran dicatat. Order dapat ditutup setelah syarat lainnya terpenuhi.');
+        return back()->with('success', 'Pembayaran dicatat beserta bukti transaksi. Order selesai.');
     }
 
     public function downloadProof(Request $request, Order $order, PaymentRequest $paymentRequest, int $payment): mixed

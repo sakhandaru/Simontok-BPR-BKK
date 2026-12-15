@@ -155,13 +155,13 @@ UI mengikuti aturan bisnis berikut:
 - Upload dokumen final otomatis mengajukan paket untuk validasi Admin Legal setelah seluruh agunan lengkap.
 - Tagihan terbentuk otomatis setelah dokumen final tervalidasi.
 - Admin Legal memeriksa tagihan dan mencatat pembayaran beserta bukti transaksinya dalam satu langkah.
-- Order hanya menjadi selesai setelah pembayaran tercatat dan Admin Legal menutup order.
+- Order otomatis menjadi selesai saat Admin Legal mencatat pembayaran beserta bukti transaksi.
 
 ## Form, Feedback, dan Responsif
 
 - Form padat memakai grid dua kolom di desktop dan satu kolom di layar kecil.
 - Label berada di atas field. Placeholder hanya memberi contoh, bukan menggantikan label.
-- Tombol utama memakai kata kerja yang spesifik: `Terima dokumen`, `Ajukan covernote`, `Setujui tagihan & catat pembayaran`, `Tutup order`.
+- Tombol utama memakai kata kerja yang spesifik: `Terima dokumen`, `Ajukan covernote`, `Setujui tagihan & catat pembayaran`.
 - Tombol destruktif memerlukan alasan atau konfirmasi yang relevan.
 - Toast sukses singkat menyebut hasil tindakan. Toast error menyebut penyebab dan tindakan pemulihan.
 - Modal dipakai untuk pekerjaan terfokus seperti input atau review dokumen. Modal harus memiliki preview, judul jelas, footer tetap, dan dapat ditutup dengan keyboard.
@@ -182,7 +182,7 @@ Referensi dashboard modern dipakai terutama untuk rasa penggunaan: cepat, tenang
 
 ### UX berbasis role
 
-- Admin Legal berfokus pada validasi, review dokumen, permintaan dokumen, pemeriksaan tagihan, pencatatan pembayaran, dan penutupan order.
+- Admin Legal berfokus pada validasi, review dokumen, permintaan dokumen, pemeriksaan tagihan, dan pencatatan pembayaran.
 - Notaris berfokus pada penerimaan order, covernote, progres, dokumen final, dan permintaan dokumen tambahan.
 - Pimpinan Cabang berfokus pada keputusan yang memang menjadi kewenangannya, dengan akses review terhadap dokumen dan catatan relevan.
 - Setiap role melihat istilah, aksi, dan informasi yang sesuai dengan tanggung jawabnya. Jangan menampilkan kontrol yang tidak dapat dipakai.
@@ -235,7 +235,7 @@ Dashboard adalah pusat pemantauan operasional Admin Legal atau admin utama. Isin
    Menampilkan total order, order aktif, dan jumlah risiko per cabang. Tujuannya membantu admin melihat cabang yang memiliki beban atau risiko paling tinggi.
 
 6. **Pipeline pengajuan**
-   Menampilkan distribusi order pada setiap tahap: draft, persetujuan order, verifikasi notaris, proses akta, validasi BPR, fisik dan pembayaran, serta selesai.
+   Menampilkan distribusi order pada setiap tahap: draft, persetujuan order, verifikasi notaris, proses akta, validasi BPR, serta selesai setelah pembayaran.
 
 7. **Kesehatan dokumen**
    Menampilkan aging pekerjaan aktif berdasarkan tahap dan rentang umur `0-7`, `8-14`, `15-30`, serta `>30` hari.

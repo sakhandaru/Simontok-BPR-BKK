@@ -111,7 +111,6 @@ export default function OrdersShow({
     canValidateProgress,
     canManageOrder,
     canCancelOrder,
-    canCloseOrder,
     canManageCovernote,
     canApproveCovernote,
     canApproveCovernoteExtension,
@@ -144,7 +143,6 @@ export default function OrdersShow({
     canValidateProgress: boolean;
     canManageOrder: boolean;
     canCancelOrder: boolean;
-    canCloseOrder: boolean;
     canManageCovernote: boolean;
     canApproveCovernote: boolean;
     canApproveCovernoteExtension: boolean;
@@ -341,8 +339,6 @@ export default function OrdersShow({
             },
         });
     };
-    const closeOrder = () =>
-        router.post(`/orders/${order.id}/close`, {}, { preserveScroll: true });
     const approveCovernote = () =>
         router.post(
             `/orders/${order.id}/covernote/approve`,
@@ -690,16 +686,6 @@ export default function OrdersShow({
                                 >
                                     <Trash2 className="size-4" />
                                     Batalkan order
-                                </Button>
-                            )}
-                            {canCloseOrder && (
-                                <Button
-                                    type="button"
-                                    onClick={closeOrder}
-                                    className="dark:border-[var(--brand-blue)] dark:bg-[var(--brand-blue)] dark:text-white dark:hover:border-[var(--brand-blue-end)] dark:hover:bg-[var(--brand-blue-end)]"
-                                >
-                                    <CheckCircle2 className="size-4" />
-                                    Tutup order
                                 </Button>
                             )}
                             <Button
