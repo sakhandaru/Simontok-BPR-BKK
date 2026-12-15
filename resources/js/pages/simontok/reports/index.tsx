@@ -186,7 +186,7 @@ export default function ReportsIndex({
                         <EmptyReport message="Belum ada data cabang pada laporan ini." />
                     ) : (
                         <section aria-label="Daftar laporan" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            {branchDirectory.length > 1 && <GlobalReportCard filters={filters} />}
+                            <GlobalReportCard filters={filters} />
                             {branchDirectory.map((branch) => <BranchFolderCard key={branch.branch_id} branch={branch} filters={filters} />)}
                         </section>
                     )}
@@ -723,84 +723,25 @@ function SummaryReportTable({
     stageSummary: { key: string; label: string; total: number }[];
     exportAction: ReactNode;
 }) {
-    const maxStageTotal = Math.max(0, ...stageSummary.map((stage) => stage.total));
-    const completionRate = Math.max(0, Math.min(100, reportKpis.completion_rate));
+    const rows = [
+        ['Total order', summary.total_orders],
+        ['Order aktif', summary.active_orders],
+        ['Order selesai', summary.completed_orders],
+        ['Order berisiko', summary.risk_orders],
+        ['Rasio penyelesaian', `${reportKpis.completion_rate}%`],
+        ['Dokumen final diunggah', documentValidation.final_uploaded],
+        ['Dokumen final tervalidasi', documentValidation.final_validated],
+        ['Covernote perlu perhatian', reportKpis.covernote_attention],
+        ['SLA terlambat', reportKpis.overdue_sla],
+    ];
 
     return <div className="grid items-start gap-4 xl:grid-cols-2">
         <ReportPanel title="Ringkasan laporan" subtitle="Angka utama pada cakupan dan periode yang dipilih." icon={FileText} action={exportAction}>
-            <div className="space-y-4 p-4">
-                <div className="rounded-md border border-border bg-muted/20 p-4">
-                    <div className="text-sm text-muted-foreground">Total order</div>
-                    <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{summary.total_orders}</div>
-                    <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-                        <span className="text-muted-foreground">Rasio penyelesaian</span>
-                        <span className="font-medium tabular-nums">{summary.completed_orders} dari {summary.total_orders} · {completionRate}%</span>
-                    </div>
-                    <div
-                        className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-                        role="progressbar"
-                        aria-label="Rasio penyelesaian order"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={completionRate}
-                    >
-                        <div className="h-full rounded-full bg-[var(--track-success)] transition-[width]" style={{ width: `${completionRate}%` }} />
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                    <SummaryMetric label="Aktif" value={summary.active_orders} />
-                    <SummaryMetric label="Selesai" value={summary.completed_orders} tone="success" />
-                    <SummaryMetric label="Risiko" value={summary.risk_orders} tone="danger" />
-                </div>
-
-                <div className="divide-y divide-border rounded-md border border-border px-3">
-                    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                        <span className="text-muted-foreground">Dokumen final</span>
-                        <span className="text-right tabular-nums">Diunggah {documentValidation.final_uploaded}<span className="mx-1.5 text-muted-foreground">·</span>Tervalidasi {documentValidation.final_validated}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                        <span className="text-muted-foreground">Covernote perlu perhatian</span>
-                        <span className={`font-medium tabular-nums ${reportKpis.covernote_attention > 0 ? 'text-[var(--status-warning)]' : ''}`}>{reportKpis.covernote_attention}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                        <span className="text-muted-foreground">SLA terlambat</span>
-                        <span className={`font-medium tabular-nums ${reportKpis.overdue_sla > 0 ? 'text-[var(--status-danger)]' : ''}`}>{reportKpis.overdue_sla}</span>
-                    </div>
-                </div>
-            </div>
+            <SimpleReportTable headers={['Indikator', 'Nilai']} rows={rows} />
         </ReportPanel>
         <ReportPanel title="Tahap pekerjaan aktif" subtitle="Jumlah order pada setiap tahap yang masih berjalan." icon={TimerReset}>
-            <div className="divide-y divide-border px-4">
-                {stageSummary.map((stage) => {
-                    const relativeWidth = maxStageTotal > 0 ? (stage.total / maxStageTotal) * 100 : 0;
-
-                    return <div key={stage.key} className={`py-3 ${stage.total === 0 ? 'text-muted-foreground' : ''}`}>
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm font-medium">{stage.label}</span>
-                            <span className="text-base font-semibold tabular-nums">{stage.total}</span>
-                        </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                            <div className="h-full rounded-full bg-[var(--status-info)]" style={{ width: `${relativeWidth}%` }} />
-                        </div>
-                    </div>;
-                })}
-                {stageSummary.length === 0 && <EmptyReport message="Belum ada tahap pekerjaan pada cakupan ini." />}
-            </div>
+            <SimpleReportTable headers={['Tahap', 'Jumlah']} rows={stageSummary.map((stage) => [stage.label, stage.total])} />
         </ReportPanel>
-    </div>;
-}
-
-function SummaryMetric({ label, value, tone = 'neutral' }: { label: string; value: number; tone?: 'neutral' | 'success' | 'danger' }) {
-    const valueTone = tone === 'success'
-        ? 'text-[var(--track-success)]'
-        : tone === 'danger'
-          ? 'text-[var(--status-danger)]'
-          : 'text-foreground';
-
-    return <div className="rounded-md border border-border bg-muted/20 px-3 py-2.5">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className={`mt-1 text-xl font-semibold tabular-nums ${valueTone}`}>{value}</div>
     </div>;
 }
 
