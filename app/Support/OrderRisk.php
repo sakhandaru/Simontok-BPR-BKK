@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Enums\TrackAStatus;
-use App\Enums\TrackCCovernoteStatus;
 use App\Models\Order;
 use App\Models\OrderCollateral;
 use Carbon\CarbonInterface;
@@ -80,9 +79,7 @@ final class OrderRisk
         $order->loadMissing(['collaterals.jobs.progress', 'stepFees']);
         $reasons = [];
 
-        $covernoteReplacedForAllCollaterals = $order->collaterals->isNotEmpty()
-            && $order->collaterals->every(fn (OrderCollateral $collateral): bool => $collateral->covernote_status === TrackCCovernoteStatus::DigantiSertifikat);
-        if (! $covernoteReplacedForAllCollaterals && $order->covernote_end?->lt($now->toDateString())) {
+        if ($order->covernote_end?->lt($now->toDateString())) {
             $reasons[] = 'Covernote order kedaluwarsa';
         }
 
