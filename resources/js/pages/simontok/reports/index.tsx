@@ -278,7 +278,7 @@ export default function ReportsIndex({
                 {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
-                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Angka mengikuti filter laporan; grafik mini membandingkan lima bulan terakhir." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Grafik mini mengikuti filter tanggal dan menampilkan maksimal lima bulan." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
@@ -1084,16 +1084,16 @@ function DistributionTable({
 
 function MiniAreaMetric({ value, values, months, label, tone = 'info', suffix = '' }: { value: number; values: number[]; months: string[]; label: string; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
     const color = tone === 'success' ? 'var(--track-success)' : tone === 'danger' ? 'var(--status-danger)' : 'var(--status-info)';
-    const series = values.length === 5 ? values : [0, 0, 0, 0, 0];
-    const data = series.map((point, index) => ({ month: index, monthLabel: formatMonth(months[index] ?? ''), value: point }));
+    const series = months.map((_, index) => values[index] ?? 0);
+    const data = series.map((point, index) => ({ month: series.length === 1 ? 2 : (index * 4) / (series.length - 1), monthLabel: formatMonth(months[index] ?? ''), value: point }));
     const maxValue = Math.max(1, ...series);
 
     return <div className="ml-auto flex w-[6.25rem] items-center justify-end gap-2">
-        <span role="img" aria-label={`${label}, lima bulan terakhir`} className="shrink-0">
+        <span role="img" aria-label={`${label}, tren bulanan`} className="shrink-0">
             <AreaChart width={48} height={24} data={data} margin={{ top: 2, right: 1, bottom: 1, left: 1 }}>
                 <XAxis hide dataKey="month" type="number" domain={[0, 4]} />
                 <YAxis hide domain={[0, maxValue]} />
-                <Area type="monotone" dataKey="value" stroke={color} fill={color} fillOpacity={0.16} strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                <Area type="monotone" dataKey="value" stroke={color} fill={color} fillOpacity={0.16} strokeWidth={1.5} dot={data.length === 1 ? { r: 2, fill: color } : false} isAnimationActive={false} />
                 <RechartsTooltip content={<MiniAreaTooltip metricLabel={label} suffix={suffix} />} allowEscapeViewBox={{ x: true, y: true }} />
             </AreaChart>
         </span>

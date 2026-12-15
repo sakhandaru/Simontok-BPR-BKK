@@ -195,9 +195,22 @@ class ReportController extends Controller
                 ];
             })
             ->values();
-        $trendStart = CarbonImmutable::now()->startOfMonth()->subMonths(4);
-        $trendMonths = collect(range(0, 4))
-            ->map(fn (int $offset) => $trendStart->addMonths($offset)->format('Y-m'));
+        $trendEnd = isset($filters['date_to'])
+            ? CarbonImmutable::parse($filters['date_to'])->startOfMonth()
+            : CarbonImmutable::now()->startOfMonth();
+        $currentMonth = CarbonImmutable::now()->startOfMonth();
+        if ($trendEnd->greaterThan($currentMonth)) {
+            $trendEnd = $currentMonth;
+        }
+        $lastFiveMonthStart = $trendEnd->subMonths(4);
+        $requestedStart = isset($filters['date_from'])
+            ? CarbonImmutable::parse($filters['date_from'])->startOfMonth()
+            : $lastFiveMonthStart;
+        $trendStart = $requestedStart->greaterThan($lastFiveMonthStart) ? $requestedStart : $lastFiveMonthStart;
+        $trendMonths = collect();
+        for ($month = $trendStart; $month->lessThanOrEqualTo($trendEnd); $month = $month->addMonth()) {
+            $trendMonths->push($month->format('Y-m'));
+        }
         $monthExpression = DB::connection()->getDriverName() === 'sqlite'
             ? "strftime('%Y-%m', orders.created_at)"
             : "DATE_FORMAT(orders.created_at, '%Y-%m')";
@@ -206,6 +219,8 @@ class ReportController extends Controller
             ->visibleTo($user)
             ->where('orders.status', '!=', TrackAStatus::PerluPengalihanNotaris->value)
             ->where('orders.created_at', '>=', $trendStart->toDateTimeString())
+            ->when($filters['date_from'] ?? null, fn ($query, string $date) => $query->whereDate('orders.created_at', '>=', $date))
+            ->when($filters['date_to'] ?? null, fn ($query, string $date) => $query->whereDate('orders.created_at', '<=', $date))
             ->when($branchScopeId, fn ($query, int $branchId) => $query->where('orders.branch_id', $branchId))
             ->when($filters['notary_id'] ?? null, fn ($query, int $notaryId) => $query->where('orders.notary_id', $notaryId))
             ->select('orders.branch_id')
