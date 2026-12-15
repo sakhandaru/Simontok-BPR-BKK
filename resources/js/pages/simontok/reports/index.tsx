@@ -245,26 +245,19 @@ export default function ReportsIndex({
                     </DialogContent>
                 </Dialog>
 
-                <form onSubmit={submit} className="sim-panel mb-4 overflow-hidden">
-                    <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-3 md:px-5">
-                        <Filter className="size-4 text-muted-foreground" aria-hidden="true" />
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                            <h2 className="text-base font-semibold">Filter laporan</h2>
-                            <p className="text-sm text-muted-foreground">Sesuaikan periode atau notaris bila diperlukan.</p>
-                        </div>
-                    </div>
-                    <div className={`grid gap-3 p-3 md:grid-cols-2 md:p-4 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_0.8fr_0.8fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_0.8fr_0.8fr_auto]'} lg:items-end`}>
+                <form onSubmit={submit} aria-label="Filter laporan" className="mb-4 rounded-md border border-border bg-card">
+                    <div className={`grid gap-2.5 p-2.5 md:grid-cols-2 md:p-3 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_0.8fr_0.8fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_0.8fr_0.8fr_auto]'} lg:items-end`}>
                         {!filters.branch_id && <ReportField label="Cabang">
-                            <SimSelect value={data.branch_id} onChange={(value) => setData('branch_id', value)} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
+                            <SimSelect className="!h-9" value={data.branch_id} onChange={(value) => setData('branch_id', value)} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
                         </ReportField>}
                         <ReportField label="Notaris">
-                            <SimSelect value={data.notary_id} onChange={(value) => setData('notary_id', value)} options={notaries.map((notary) => ({ value: String(notary.id), label: notary.name }))} placeholder="Semua notaris" />
+                            <SimSelect className="!h-9" value={data.notary_id} onChange={(value) => setData('notary_id', value)} options={notaries.map((notary) => ({ value: String(notary.id), label: notary.name }))} placeholder="Semua notaris" />
                         </ReportField>
-                        <ReportField label="Mulai"><Input aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => setData('date_from', event.target.value)} /></ReportField>
-                        <ReportField label="Sampai"><Input aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => setData('date_to', event.target.value)} /></ReportField>
-                        <div className="flex gap-2 md:col-span-2 xl:col-span-1">
-                            <Button type="submit"><Filter className="size-4" />Terapkan</Button>
-                            <Button type="button" variant="outline" onClick={() => router.get('/reports', globalScope ? { scope: 'global' } : {})}><RotateCcw className="size-4" />Reset</Button>
+                        <ReportField label="Mulai"><Input className="h-9" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => setData('date_from', event.target.value)} /></ReportField>
+                        <ReportField label="Sampai"><Input className="h-9" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => setData('date_to', event.target.value)} /></ReportField>
+                        <div className="flex gap-2 md:col-span-2 lg:col-span-1">
+                            <Button type="submit" size="sm"><Filter className="size-3.5" />Terapkan</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => router.get('/reports', globalScope ? { scope: 'global' } : {})}><RotateCcw className="size-3.5" />Reset</Button>
                         </div>
                     </div>
                 </form>
@@ -1168,7 +1161,7 @@ function ReportField({
     children: ReactNode;
 }) {
     return (
-        <div className="grid gap-2 text-sm font-medium">
+        <div className="grid gap-1 text-xs font-medium text-muted-foreground">
             <span>{label}</span>
             {children}
         </div>
