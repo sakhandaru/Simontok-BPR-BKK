@@ -11,6 +11,29 @@ use App\Enums\TrackAStatus;
  */
 final class OrderStages
 {
+    /** @return list<TrackAStatus> */
+    public static function visibleStatuses(): array
+    {
+        return array_values(array_filter(TrackAStatus::cases(), fn (TrackAStatus $status): bool => ! in_array($status, [
+            TrackAStatus::MenungguApprovalCovernoteKepalaCabang,
+            TrackAStatus::CovernoteDisetujui,
+            TrackAStatus::DokumenValid,
+            TrackAStatus::ProsesBpnSamsat,
+            TrackAStatus::MenungguValidasiBpr,
+        ], true)));
+    }
+
+    /** @return list<string> */
+    public static function equivalentStatuses(string $status): array
+    {
+        return match ($status) {
+            TrackAStatus::MenungguApprovalCovernote->value => [TrackAStatus::MenungguApprovalCovernote->value, TrackAStatus::MenungguApprovalCovernoteKepalaCabang->value],
+            TrackAStatus::ProsesAkta->value => [TrackAStatus::CovernoteDisetujui->value, TrackAStatus::DokumenValid->value, TrackAStatus::ProsesAkta->value, TrackAStatus::ProsesBpnSamsat->value],
+            TrackAStatus::DraftDiunggah->value => [TrackAStatus::DraftDiunggah->value, TrackAStatus::MenungguValidasiBpr->value],
+            default => [$status],
+        };
+    }
+
     /**
      * Semua status Track A yang aktif masuk ke satu tahap.
      * Status terminal ditolak/dibatalkan sengaja tidak masuk tahap;
@@ -34,7 +57,7 @@ final class OrderStages
                 'statuses' => [TrackAStatus::MenungguVerifikasiNotaris->value, TrackAStatus::PerbaikanDokumen->value],
             ],
             'akta' => [
-                'label' => 'Proses akta',
+                'label' => 'Proses pekerjaan',
                 'statuses' => [
                     TrackAStatus::PersiapanPekerjaan->value,
                     TrackAStatus::MenungguApprovalCovernote->value,

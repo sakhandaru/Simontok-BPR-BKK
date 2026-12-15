@@ -42,6 +42,8 @@ import { SimJourneyNodes } from '@/components/sim-journey-nodes';
 import { RupiahInput } from '@/components/rupiah-input';
 import { CoreAccountPicker, type CoreAccount } from '@/components/core-account-picker';
 import InputError from '@/components/input-error';
+import { ActivityFilters, activityMatches, ProgressIssueActivity, withIssueEvents } from '@/components/progress-issue-activity';
+import { CovernoteSharedCard } from '@/components/covernote-shared-card';
 import { Label } from '@/components/ui/label';
 import {
     Dialog,
@@ -113,7 +115,7 @@ export default function OrdersShow({
     canCancelOrder,
     canManageCovernote,
     canApproveCovernote,
-    canApproveCovernoteExtension,
+    canExtendCovernote,
     canEscalateCovernote,
     canSubmitApproval,
     canApproveOrder,
@@ -145,7 +147,7 @@ export default function OrdersShow({
     canCancelOrder: boolean;
     canManageCovernote: boolean;
     canApproveCovernote: boolean;
-    canApproveCovernoteExtension: boolean;
+    canExtendCovernote: boolean;
     canEscalateCovernote: boolean;
     canSubmitApproval: boolean;
     canApproveOrder: boolean;
@@ -172,6 +174,11 @@ export default function OrdersShow({
     const revision = useForm({ reason: '' });
     const cancellation = useForm({ reason: '' });
     const reassignment = useForm({ notary_id: '', reason: '' });
+    const covernoteUpload = useForm<{ covernote_start: string; covernote_end: string; file: File | null }>({
+        covernote_start: dateInput(order.covernote_start) || dateInput(order.tgl_realisasi),
+        covernote_end: dateInput(order.covernote_end),
+        file: null,
+    });
     const [progressDocumentsPreview, setProgressDocumentsPreview] = useState<
         any[] | null
     >(null);
@@ -351,24 +358,6 @@ export default function OrdersShow({
             {},
             { preserveScroll: true },
         );
-    const approveCovernoteExtension = (extensionId: number) =>
-        router.post(
-            `/orders/${order.id}/covernote-extensions/${extensionId}/approve`,
-            {},
-            { preserveScroll: true },
-        );
-    const rejectCovernoteExtension = (
-        event: FormEvent<HTMLFormElement>,
-        extensionId: number,
-    ) => {
-        event.preventDefault();
-        const reason = new FormData(event.currentTarget).get('reason');
-        router.post(
-            `/orders/${order.id}/covernote-extensions/${extensionId}/reject`,
-            { reason },
-            { preserveScroll: true },
-        );
-    };
     const setCollateral = (
         index: number,
         key: 'agunan_id' | 'nama_agunan' | 'deskripsi_agunan',
@@ -1159,7 +1148,7 @@ export default function OrdersShow({
                                         <div className="font-medium">Covernote</div>
                                         {viewCollateralModal.item.covernote_no || viewCollateralModal.item.covernote_end ? (
                                             <div className="text-muted-foreground">Jatuh tempo: {dateOnly(viewCollateralModal.item.covernote_end) || 'Belum tersedia'}</div>
-                                        ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah notaris membuat covernote.</p>}
+                                        ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah Admin Legal mengunggah covernote.</p>}
                                     </div>
                                 )}
                             </div>
@@ -1167,151 +1156,22 @@ export default function OrdersShow({
                     </DialogContent>
                 </Dialog>
 
-                {order.collaterals.some(
-                    (item: any) => item.covernote_file_path,
-                ) && (
-                    <details open data-mobile-collapse className="sim-panel group">
-                        <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-                            <div>
-                                <div className="sim-panel-title">
-                                    Covernote aktif
-                                </div>
-                                <p className="sim-panel-subtitle">
-                                    File dan data covernote yang saat ini
-                                    tercatat pada order.
-                                </p>
-                            </div>
-                            <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        {order.covernote_file_path && (
-                            <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-                                <div className="min-w-0">
-                                    <div className="font-medium">Masa berlaku covernote order</div>
-                                    <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                                        <Info label="Mulai berlaku" value={dateOnly(order.covernote_start) || '-'} />
-                                        <Info label="Berakhir" value={dateOnly(order.covernote_end) || '-'} />
-                                    </div>
-                                    <Button variant="outline" className="mt-4" asChild>
-                                        <a href={`/orders/${order.id}/covernote/preview`} target="_blank" rel="noreferrer">Buka preview</a>
-                                    </Button>
-                                </div>
-                                <iframe
-                                    title={`Preview covernote ${order.order_no}`}
-                                    src={`/orders/${order.id}/covernote/preview`}
-                                    className="h-56 w-full rounded-md border bg-muted"
-                                />
-                            </div>
-                        )}
-                    </details>
+                {canManageCovernote && ['persiapan_pekerjaan'].includes(typeof order.status === 'string' ? order.status : order.status?.value) && (
+                    <section className="sim-panel overflow-hidden">
+                        <div className="sim-panel-header">
+                            <h2 className="font-medium">Unggah covernote order</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">Setelah PDF covernote diunggah, notaris dapat mengisi langkah dan biaya pekerjaan.</p>
+                        </div>
+                        <form className="grid gap-4 p-4 md:grid-cols-2" onSubmit={(event) => { event.preventDefault(); covernoteUpload.post(`/orders/${order.id}/covernote`, { preserveScroll: true, forceFormData: true }); }}>
+                            <div className="grid gap-2"><label htmlFor="covernote-start" className="text-sm font-medium">Mulai berlaku</label><Input id="covernote-start" type="date" value={covernoteUpload.data.covernote_start} onChange={(event) => covernoteUpload.setData('covernote_start', event.target.value)} /><InputError message={covernoteUpload.errors.covernote_start} /></div>
+                            <div className="grid gap-2"><label htmlFor="covernote-end" className="text-sm font-medium">Berakhir</label><Input id="covernote-end" type="date" min={covernoteUpload.data.covernote_start} value={covernoteUpload.data.covernote_end} onChange={(event) => covernoteUpload.setData('covernote_end', event.target.value)} /><InputError message={covernoteUpload.errors.covernote_end} /></div>
+                            <div className="grid gap-2 md:col-span-2"><label htmlFor="covernote-file" className="text-sm font-medium">Covernote PDF (maksimal 10 MB)</label><Input id="covernote-file" type="file" accept="application/pdf" onChange={(event) => covernoteUpload.setData('file', event.target.files?.[0] ?? null)} /><InputError message={covernoteUpload.errors.file} /></div>
+                            <Button type="submit" className="w-fit" disabled={covernoteUpload.processing || !covernoteUpload.data.file || !covernoteUpload.data.covernote_start || !covernoteUpload.data.covernote_end}><Upload className="size-4" /> Unggah covernote</Button>
+                        </form>
+                    </section>
                 )}
 
-                {order.covernote_extensions?.some((extension: any) => extension.status === 'menunggu_approval') && (
-                    <details open data-mobile-collapse className="sim-panel group border-warning/40">
-                        <summary className="sim-panel-header flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-                            <div>
-                                <div className="sim-panel-title">
-                                    Perpanjangan covernote menunggu approval
-                                </div>
-                                <p className="sim-panel-subtitle">
-                                    Notaris sudah mengajukan perubahan masa
-                                    berlaku. Periksa sebelum menyetujui.
-                                </p>
-                            </div>
-                            <ChevronDown className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="divide-y">
-                            {order.covernote_extensions
-                                .filter((extension: any) => extension.status === 'menunggu_approval')
-                                .map((extension: any) => (
-                                        <div
-                                            key={extension.id}
-                                            className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-center"
-                                        >
-                                            <div className="text-sm">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <div className="font-medium">Perpanjangan covernote order</div>
-                                                    <SimStatusBadge
-                                                        label="Menunggu approval"
-                                                        tone="warning"
-                                                    />
-                                                </div>
-                                                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                                                    <Info label="Jatuh tempo sebelumnya" value={dateOnly(extension.old_end)} />
-                                                    <Info
-                                                        label="Jatuh tempo yang diajukan"
-                                                        value={dateOnly(
-                                                            extension.new_end,
-                                                        )}
-                                                    />
-                                                </div>
-                                                <div className="mt-3 text-muted-foreground">
-                                                    Diterbitkan {dateOnly(extension.issued_on)} · Diajukan {dateOnly(extension.created_at)} oleh {extension.extender?.name ?? 'Notaris'}
-                                                </div>
-                                                <div className="mt-2">
-                                                    <span className="font-medium">
-                                                        Alasan pengajuan:
-                                                    </span>{' '}
-                                                    {extension.catatan ||
-                                                        'Tidak ada catatan.'}
-                                                </div>
-                                            </div>
-                                            <div className="grid gap-3">
-                                                {extension.file_path && (
-                                                    <iframe
-                                                        title={`Preview perpanjangan ${extension.id}`}
-                                                        src={`/orders/${order.id}/covernote-extensions/${extension.id}/preview`}
-                                                        className="h-48 w-full rounded-md border bg-muted"
-                                                    />
-                                                )}
-                                                {canApproveCovernoteExtension ? (
-                                                    <div className="flex flex-wrap gap-2">
-                                                        <Button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                approveCovernoteExtension(
-                                                                    extension.id,
-                                                                )
-                                                            }
-                                                        >
-                                                            <CheckCircle2 className="size-4" />
-                                                            Setujui
-                                                        </Button>
-                                                        <form
-                                                            onSubmit={(event) =>
-                                                                rejectCovernoteExtension(
-                                                                    event,
-                                                                    extension.id,
-                                                                )
-                                                            }
-                                                            className="grid gap-2 sm:grid-cols-[1fr_auto]"
-                                                        >
-                                                            <Input
-                                                                name="reason"
-                                                                aria-label="Alasan pengembalian"
-                                                                placeholder="Alasan pengembalian"
-                                                                required
-                                                            />
-                                                            <Button
-                                                                type="submit"
-                                                                variant="outline"
-                                                            >
-                                                                <AlertCircle className="size-4" />
-                                                                Kembalikan
-                                                            </Button>
-                                                        </form>
-                                                    </div>
-                                                ) : (
-                                                    <SimStatusBadge
-                                                        label="Menunggu Admin Legal"
-                                                        tone="warning"
-                                                    />
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                        </div>
-                    </details>
-                )}
+                {order.covernote_file_path && <CovernoteSharedCard order={order} canEdit={canExtendCovernote} basePath={`/orders/${order.id}`} />}
 
                 {orderSentToNotary &&
                     order.document_requests?.some(
@@ -2026,9 +1886,12 @@ function OrderActivityDrawer({
     onOpenFinalDocuments: (documents: any[]) => void;
 }) {
     const [tab, setTab] = useState<'status' | 'progress'>('status');
+    const [filterCollateralId, setFilterCollateralId] = useState('all');
+    const [filterJobId, setFilterJobId] = useState('all');
     const statusHistories = [...(order.status_histories ?? [])].sort(newestFirst);
-    const progressItems = [...(order.progress ?? [])].sort(newestFirst);
-    const items = tab === 'status' ? statusHistories : progressItems;
+    const progressItems = withIssueEvents(order.progress ?? [], order.progress_issues ?? []);
+    const filteredProgress = progressItems.filter((item: any) => activityMatches(item, filterCollateralId, filterJobId));
+    const items = tab === 'status' ? statusHistories : filteredProgress;
 
     return (
         <Sheet>
@@ -2064,6 +1927,7 @@ function OrderActivityDrawer({
                     </button>
                 ))}
                 </div>
+                {tab === 'progress' && <ActivityFilters collaterals={order.collaterals ?? []} items={filteredProgress} collateralId={filterCollateralId} jobId={filterJobId} onCollateralChange={(value) => { setFilterCollateralId(value); setFilterJobId('all'); }} onJobChange={setFilterJobId} />}
                 <div className="min-h-0 flex-1 overflow-y-auto divide-y">
                 {items.length === 0 ? (
                     <SimEmptyState
@@ -2091,6 +1955,7 @@ function OrderActivityDrawer({
                     ))
                 ) : (
                     items.map((item: any) => {
+                        if (item.activity_type?.startsWith('issue')) return <ProgressIssueActivity key={item.activity_key} issue={item} orderId={order.id} canResolve={false} resolvedEvent={item.activity_type === 'issue-resolved'} evidenceBase="orders" />;
                         const collateralSteps = stepFees.filter((step) => Number(step.order_collateral_id) === Number(item.order_collateral_id));
                         const finalStepName = collateralSteps.at(-1)?.step_name;
                         const relatedFinalDocuments = (order.documents ?? []).filter(
@@ -2101,7 +1966,7 @@ function OrderActivityDrawer({
                         );
                         const normalizedStatus = String(item.status ?? '').trim().toLowerCase();
                         const isFinalProgress = normalizedStatus === String(finalStepName ?? 'Selesai').trim().toLowerCase();
-                        const relatedProgress = progressItems.filter(
+                        const relatedProgress = (order.progress ?? []).filter(
                             (progress: any) =>
                                 Number(progress.order_collateral_id) === Number(item.order_collateral_id) &&
                                 (!progress.order_collateral_job_id || !item.order_collateral_job_id || Number(progress.order_collateral_job_id) === Number(item.order_collateral_job_id)),
@@ -2117,7 +1982,7 @@ function OrderActivityDrawer({
                                         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
                                         <div className="min-w-0 flex-1">
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
-                                            <div className="mt-1 break-words text-xs text-muted-foreground">{item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Jenis agunan'}</div>
+                                            <div className="mt-1 break-words text-xs text-muted-foreground">{item.collateral?.nama_agunan || item.collateral?.job_type?.name || 'Agunan'} · {item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Pekerjaan'}</div>
                                             <div className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</div>
                                             {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             {finalDocuments.length > 0 && (
@@ -2638,7 +2503,7 @@ function DraftOrderForm({
                                         <>
                                             <div className="text-muted-foreground">Jatuh tempo: {dateOnly(activeSourceCollateral.covernote_end) || 'Belum tersedia'}</div>
                                         </>
-                                    ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah notaris membuat covernote.</p>}
+                                    ) : <p className="text-muted-foreground">Tanggal berlaku akan muncul setelah Admin Legal mengunggah covernote.</p>}
                                 </div>
                                 <div className="grid gap-2 border-t pt-4">
                                     <div className="font-medium">Dokumen yang diunggah</div>
@@ -3586,23 +3451,23 @@ function statusLabel(status?: string | null): string {
     const labels: Record<string, string> = {
         draft: 'Draft',
         diajukan: 'Diajukan',
-        menunggu_approval: 'Menunggu approval',
+        menunggu_approval: 'Menunggu approval order',
         perlu_perbaikan_order: 'Perlu perbaikan order',
-        disetujui_kepala_cabang: 'Disetujui approver cabang',
+        disetujui_kepala_cabang: 'Siap dikirim ke notaris',
         menunggu_verifikasi_notaris: 'Menunggu verifikasi notaris',
         perlu_pengalihan_notaris: 'Perlu pengalihan notaris',
-        persiapan_pekerjaan: 'Persiapan pekerjaan notaris',
-        menunggu_approval_covernote: 'Menunggu approval biaya & covernote',
-        menunggu_approval_covernote_kepala_cabang:
-            'Menunggu approval biaya & covernote Pimpinan Cabang',
-        perbaikan_covernote: 'Perbaikan biaya & covernote',
-        covernote_disetujui: 'Covernote disetujui',
+        persiapan_pekerjaan: 'Menunggu covernote awal dari Admin Legal',
+        menunggu_persiapan_biaya: 'Menunggu persiapan biaya notaris',
+        menunggu_approval_covernote: 'Menunggu approval biaya notaris',
+        menunggu_approval_covernote_kepala_cabang: 'Menunggu approval biaya notaris',
+        perbaikan_covernote: 'Perbaikan biaya notaris',
+        covernote_disetujui: 'Pekerjaan berlangsung',
         perbaikan_dokumen: 'Perbaikan dokumen',
-        dokumen_valid: 'Dokumen valid',
-        proses_akta: 'Proses akta',
-        proses_bpn_samsat: 'Proses BPN/Samsat',
-        draft_diunggah: 'Draft diunggah',
-        menunggu_validasi_bpr: 'Menunggu validasi BPR',
+        dokumen_valid: 'Pekerjaan berlangsung',
+        proses_akta: 'Pekerjaan berlangsung',
+        proses_bpn_samsat: 'Pekerjaan berlangsung',
+        draft_diunggah: 'Menunggu validasi dokumen final',
+        menunggu_validasi_bpr: 'Menunggu validasi dokumen final',
         dokumen_final_diunggah: 'Dokumen final diunggah',
         dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         selesai: 'Selesai',
@@ -3675,20 +3540,21 @@ function historyEventLabel(status?: string | null): string {
         menunggu_approval: 'Menunggu persetujuan cabang',
         disetujui_kepala_cabang: 'Order disetujui approver cabang',
         menunggu_verifikasi_notaris: 'Order dikirim ke notaris',
-        persiapan_pekerjaan: 'Notaris menyiapkan biaya dan covernote',
+        persiapan_pekerjaan: 'Menunggu covernote awal dari Admin Legal',
+        menunggu_persiapan_biaya: 'Covernote tersedia; notaris menyiapkan biaya pekerjaan',
         menunggu_approval_covernote: 'Biaya dan covernote diajukan untuk persetujuan',
-        covernote_disetujui: 'Covernote disetujui',
-        dokumen_valid: 'Dokumen agunan dinyatakan valid',
-        proses_akta: 'Proses akta dimulai',
-        proses_bpn_samsat: 'Proses BPN/Samsat dimulai',
-        draft_diunggah: 'Draft dokumen diunggah',
-        menunggu_validasi_bpr: 'Dokumen final menunggu validasi',
+        covernote_disetujui: 'Pekerjaan berlangsung',
+        dokumen_valid: 'Pekerjaan berlangsung',
+        proses_akta: 'Pekerjaan berlangsung',
+        proses_bpn_samsat: 'Progres pekerjaan dilanjutkan',
+        draft_diunggah: 'Menunggu validasi dokumen final',
+        menunggu_validasi_bpr: 'Menunggu validasi dokumen final',
         dokumen_final_diunggah: 'Dokumen final diunggah',
         dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         dibayar: 'Pembayaran dikonfirmasi',
         selesai: 'Order diselesaikan',
         perbaikan_dokumen: 'Dokumen dikembalikan untuk perbaikan',
-        perbaikan_covernote: 'Biaya dan covernote dikembalikan untuk perbaikan',
+        perbaikan_covernote: 'Biaya notaris dikembalikan untuk perbaikan',
         dibatalkan: 'Order dibatalkan',
     };
 

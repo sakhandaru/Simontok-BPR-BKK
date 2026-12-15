@@ -104,9 +104,22 @@ class Order extends Model
         return in_array($this->status, [
             TrackAStatus::MenungguApprovalCovernote,
             TrackAStatus::MenungguApprovalCovernoteKepalaCabang,
-        ], true) || $this->covernoteExtensions()
-            ->where('status', 'menunggu_approval')
-            ->exists();
+        ], true);
+    }
+
+    public function canUpdateCovernoteVersion(): bool
+    {
+        return $this->covernote_end !== null && filled($this->covernote_file_path)
+            && ! in_array($this->status, [
+                TrackAStatus::Draft, TrackAStatus::Diajukan, TrackAStatus::MenungguApproval,
+                TrackAStatus::PerluPerbaikanOrder, TrackAStatus::DisetujuiKepalaCabang,
+                TrackAStatus::MenungguVerifikasiNotaris, TrackAStatus::PerbaikanDokumen,
+                TrackAStatus::PersiapanPekerjaan, TrackAStatus::MenungguApprovalCovernote,
+                TrackAStatus::MenungguApprovalCovernoteKepalaCabang, TrackAStatus::PerbaikanCovernote,
+                TrackAStatus::MenungguPersiapanBiaya,
+                TrackAStatus::PerluPengalihanNotaris, TrackAStatus::Dibatalkan,
+                TrackAStatus::DitolakNotaris,
+            ], true);
     }
 
     public function statusHistories(): HasMany
@@ -117,6 +130,11 @@ class Order extends Model
     public function progress(): HasMany
     {
         return $this->hasMany(OrderProgress::class);
+    }
+
+    public function progressIssues(): HasMany
+    {
+        return $this->hasMany(OrderProgressIssue::class);
     }
 
     public function revisions(): HasMany

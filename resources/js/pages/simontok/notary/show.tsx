@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
+import { ActivityFilters, activityMatches, ProgressIssueActivity, withIssueEvents } from '@/components/progress-issue-activity';
+import { CovernoteSharedCard } from '@/components/covernote-shared-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,19 +39,13 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 
-const todayInput = () => {
-    const date = new Date();
-    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-    return localDate.toISOString().slice(0, 10);
-};
-const dateInput = (value: string | null | undefined) => value ? String(value).slice(0, 10) : '';
-
 export default function NotaryOrdersShow({
     order,
     canReview,
     initialDocumentsComplete,
     canViewDocuments,
     canAddProgress,
+    canResolveIssues,
     canSubmitFinal,
     canRequestAdditionalDocuments,
     canExtendCovernote,
@@ -64,6 +60,7 @@ export default function NotaryOrdersShow({
     initialDocumentsComplete: boolean;
     canViewDocuments: boolean;
     canAddProgress: boolean;
+    canResolveIssues: boolean;
     canSubmitFinal: boolean;
     canRequestAdditionalDocuments: boolean;
     canExtendCovernote: boolean;
@@ -79,11 +76,8 @@ export default function NotaryOrdersShow({
     const [finalDocumentsPreview, setFinalDocumentsPreview] = useState<any[] | null>(null);
     const [paymentProofPreview, setPaymentProofPreview] = useState<any | null>(null);
     const [documentRequestOpen, setDocumentRequestOpen] = useState(false);
+    const [issueOpen, setIssueOpen] = useState(false);
     const [acceptRequestOpen, setAcceptRequestOpen] = useState(false);
-    const [covernoteOpen, setCovernoteOpen] = useState(false);
-    const latestRejectedCovernoteExtension = (order.covernote_extensions ?? [])
-        .filter((extension: any) => extension.status === 'ditolak')
-        .sort((left: any, right: any) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')))[0];
     const progressOptions = useMemo(() => Object.fromEntries(
         order.collaterals.flatMap((collateral: any) => (collateral.jobs ?? []).map((job: any) => {
             const savedSteps = stepFees
@@ -106,17 +100,22 @@ export default function NotaryOrdersShow({
         order_collateral_job_id: String(order.collaterals[0]?.jobs?.[0]?.id ?? ''),
         status: '',
         catatan: '',
-        kendala: '',
         evidence: null as File | null,
         final_documents: [] as File[],
     });
-    const covernote = useForm({
-        source: 'generate',
-        issued_on: todayInput(),
-        new_end: '',
-        catatan: '',
-        file: null as File | null,
-    });
+    const issue = useForm({ order_collateral_id: '', order_collateral_job_id: '', description: '', evidence: null as File | null });
+    const openIssue = () => {
+        issue.setData({ order_collateral_id: progress.data.order_collateral_id, order_collateral_job_id: progress.data.order_collateral_job_id, description: '', evidence: null });
+        setIssueOpen(true);
+    };
+    const submitIssue = (event: FormEvent) => {
+        event.preventDefault();
+        issue.post(`/notary/orders/${order.id}/progress-issues`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => { issue.reset(); setIssueOpen(false); },
+        });
+    };
     const documentRequest = useForm({
         order_collateral_id: '',
         name: '',
@@ -202,7 +201,6 @@ export default function NotaryOrdersShow({
                 progress.reset(
                     'status',
                     'catatan',
-                    'kendala',
                     'evidence',
                     'final_documents',
                 ),
@@ -239,17 +237,6 @@ export default function NotaryOrdersShow({
             {},
             { preserveScroll: true },
         );
-    const submitCovernote = (event: FormEvent) => {
-        event.preventDefault();
-        covernote.post(`/notary/orders/${order.id}/covernote-extensions`, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                covernote.reset();
-                setCovernoteOpen(false);
-            },
-        });
-    };
     const submitDocumentRequest = (event: FormEvent) => {
         event.preventDefault();
         documentRequest.post(`/notary/orders/${order.id}/document-requests`, {
@@ -299,6 +286,7 @@ export default function NotaryOrdersShow({
                     <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
                         <NotaryActivityDrawer
                             order={order}
+                            canResolveIssues={canResolveIssues}
                             canValidateProgress={canValidateProgress}
                             onOpenEvidence={setEvidencePreview}
                             onOpenFinalDocuments={setFinalDocumentsPreview}
@@ -672,80 +660,18 @@ export default function NotaryOrdersShow({
                     </>
                 )}
 
-                {canViewDocuments &&
-                    ((canRequestAdditionalDocuments && (order.document_requests?.length ?? 0) > 0) ||
-                        (Boolean(latestRejectedCovernoteExtension) && canExtendCovernote) ||
-                        (!canAddProgress && (canRequestAdditionalDocuments || canExtendCovernote))) && (
-                    <section className="sim-panel space-y-4 p-4">
-                        {!canAddProgress && (
-                            <div className="flex flex-wrap gap-2">
-                                {canRequestAdditionalDocuments && (
-                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setDocumentRequestOpen(true)}>
-                                        <FileText className="size-4" />
-                                        Minta dokumen tambahan
-                                    </Button>
-                                )}
-                                {canExtendCovernote && (
-                                    <Button type="button" variant="outline" className="border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)]" onClick={() => setCovernoteOpen(true)}>
-                                        <Save className="size-4" />
-                                        Perpanjang covernote
-                                    </Button>
-                                )}
+                {canViewDocuments && canRequestAdditionalDocuments && !canAddProgress && <Button type="button" variant="outline" className="w-fit" onClick={() => setDocumentRequestOpen(true)}><FileText className="size-4" /> Minta dokumen tambahan</Button>}
+                {canViewDocuments && canRequestAdditionalDocuments && (order.document_requests?.length ?? 0) > 0 && (
+                    <section className="sim-panel divide-y">
+                        {order.document_requests.map((item: any) => (
+                            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                                <span>{item.name} - {item.reason}</span>
+                                <SimStatusBadge label={item.status === 'diunggah' ? 'Dokumen tersedia' : 'Menunggu Admin Legal'} tone={item.status === 'diunggah' ? 'success' : 'warning'} />
                             </div>
-                        )}
-                        {latestRejectedCovernoteExtension && canExtendCovernote && (
-                            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-                                <div className="flex flex-wrap items-center gap-2 font-medium text-destructive">
-                                    <SimStatusBadge label="Ditolak Admin Legal" tone="danger" />
-                                    <span>Perpanjangan sebelumnya perlu diperbaiki.</span>
-                                </div>
-                                <p className="mt-2 text-foreground">
-                                    Alasan Admin Legal: {latestRejectedCovernoteExtension.rejection_reason || 'Admin Legal meminta perbaikan data atau dokumen.'}
-                                </p>
-                            </div>
-                        )}
-                        {canRequestAdditionalDocuments && order.document_requests?.length > 0 && (
-                            <div className="divide-y rounded-md border">
-                                {order.document_requests.map((item: any) => (
-                                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                                        <span>{item.name} - {item.reason}</span>
-                                        <SimStatusBadge
-                                            label={item.status === 'diunggah' ? 'Dokumen tersedia' : 'Menunggu Admin Legal'}
-                                            tone={item.status === 'diunggah' ? 'success' : 'warning'}
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </section>
-
-                )}
-
-                {(order.covernote_extensions ?? []).length > 0 && (
-                    <section className="sim-panel">
-                        <div className="sim-panel-header">
-                            <div className="sim-panel-title">Riwayat perpanjangan covernote</div>
-                            <p className="sim-panel-subtitle">Setiap pengajuan tersimpan pada arsip order, termasuk yang ditolak.</p>
-                        </div>
-                        <div className="divide-y">
-                            {[...order.covernote_extensions]
-                                .sort((left: any, right: any) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')))
-                                .map((extension: any) => (
-                                    <div key={extension.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                                        <div>
-                                            <div className="font-medium">Diajukan {dateOnly(extension.created_at)} · berlaku sampai {dateOnly(extension.new_end)}</div>
-                                            <div className="mt-1 text-muted-foreground">Tanggal penerbitan {dateOnly(extension.issued_on)} · {extension.source === 'generate' ? 'Dibuat oleh sistem' : 'PDF diunggah'}{extension.catatan ? ` · ${extension.catatan}` : ''}</div>
-                                            {extension.rejection_reason && <div className="mt-1 text-destructive">Alasan pengembalian: {extension.rejection_reason}</div>}
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <SimStatusBadge label={extension.status === 'disetujui' ? 'Disetujui' : extension.status === 'ditolak' ? 'Ditolak' : 'Menunggu approval'} tone={extension.status === 'disetujui' ? 'success' : extension.status === 'ditolak' ? 'danger' : 'warning'} />
-                                            {extension.file_path && <Button type="button" variant="outline" size="sm" asChild><a href={`/notary/orders/${order.id}/covernote-extensions/${extension.id}/preview`} target="_blank" rel="noreferrer"><Eye className="size-4" />Preview</a></Button>}
-                                        </div>
-                                    </div>
-                                ))}
-                        </div>
+                        ))}
                     </section>
                 )}
+                {order.covernote_file_path && <CovernoteSharedCard order={order} canEdit={canExtendCovernote} basePath={`/notary/orders/${order.id}`} />}
 
                 <Dialog open={documentRequestOpen} onOpenChange={setDocumentRequestOpen}>
                     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
@@ -793,72 +719,6 @@ export default function NotaryOrdersShow({
                                 <Button disabled={documentRequest.processing}>
                                     <Send className="size-4" />
                                     Kirim permintaan
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-
-                <Dialog open={covernoteOpen} onOpenChange={setCovernoteOpen}>
-                    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
-                        <DialogHeader>
-                            <DialogTitle>Perpanjang covernote</DialogTitle>
-                            <DialogDescription>
-                                Perpanjangan berlaku untuk seluruh order. Masa berlaku saat ini sampai {dateOnly(order.covernote_end) || '-'}.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <form onSubmit={submitCovernote} className="grid gap-4">
-                            <div className="grid gap-2">
-                                <Label>Cara membuat covernote</Label>
-                                <div className="flex flex-wrap gap-2">
-                                    <Button type="button" variant={covernote.data.source === 'upload' ? 'default' : 'outline'} onClick={() => covernote.setData('source', 'upload')}>Upload covernote biasa</Button>
-                                    <Button type="button" variant={covernote.data.source === 'generate' ? 'default' : 'outline'} onClick={() => covernote.setData('source', 'generate')}>Generate covernote</Button>
-                                </div>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="covernote-issued-on">Tanggal penerbitan perpanjangan</Label>
-                                {covernote.data.source === 'generate' ? (
-                                    <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{dateOnly(covernote.data.issued_on)}</div>
-                                ) : (
-                                    <Input id="covernote-issued-on" type="date" value={covernote.data.issued_on} onChange={(event) => covernote.setData('issued_on', event.target.value)} />
-                                )}
-                                <InputError message={covernote.errors.issued_on} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="covernote-new-end">Tanggal jatuh tempo baru</Label>
-                                <Input
-                                    id="covernote-new-end"
-                                    type="date"
-                                    min={dateInput(order.covernote_end)}
-                                    value={covernote.data.new_end}
-                                    onChange={(event) => covernote.setData('new_end', event.target.value)}
-                                />
-                                <InputError message={covernote.errors.new_end} />
-                            </div>
-                            <div className="grid gap-2">
-                                    <Label htmlFor="covernote-extension-note">Catatan (opsional)</Label>
-                                <textarea
-                                    id="covernote-extension-note"
-                                    className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
-                                    value={covernote.data.catatan}
-                                    onChange={(event) => covernote.setData('catatan', event.target.value)}
-                                    placeholder="Catatan perpanjangan"
-                                />
-                                <InputError message={covernote.errors.catatan} />
-                            </div>
-                            {covernote.data.source === 'upload' && <div className="grid gap-2">
-                                <SimFileUpload
-                                    value={covernote.data.file}
-                                    onChange={(file) => covernote.setData('file', file)}
-                                    label="Pilih covernote PDF"
-                                />
-                                <InputError message={covernote.errors.file} />
-                            </div>}
-                            <div className="flex justify-end gap-2">
-                                <Button type="button" variant="outline" onClick={() => setCovernoteOpen(false)}>Batal</Button>
-                                <Button disabled={covernote.processing || !covernote.data.new_end || (covernote.data.source === 'upload' && !covernote.data.file)}>
-                                    <Save className="size-4" />
-                                    Ajukan perpanjangan
                                 </Button>
                             </div>
                         </form>
@@ -969,7 +829,15 @@ export default function NotaryOrdersShow({
                                 )}
                                 <InputError message={progress.errors.status} />
                             </fieldset>
-                            <div className="grid gap-4 md:col-span-2 lg:grid-cols-3">
+                            {(order.progress_issues ?? []).filter((item: any) => String(item.order_collateral_job_id) === progress.data.order_collateral_job_id && !item.resolved_at).length > 0 && (
+                                <div className="grid gap-2 md:col-span-2">
+                                    <p className="text-sm font-medium">Kendala terbuka pada pekerjaan ini</p>
+                                    <div className="divide-y rounded-md border border-amber-300/70 bg-amber-50/30 dark:border-amber-800/70 dark:bg-amber-950/20">
+                                        {(order.progress_issues ?? []).filter((item: any) => String(item.order_collateral_job_id) === progress.data.order_collateral_job_id && !item.resolved_at).map((item: any) => <ProgressIssueActivity key={item.id} issue={item} orderId={order.id} canResolve={canAddProgress} resolvedEvent={false} evidenceBase="notary/orders" />)}
+                                    </div>
+                                </div>
+                            )}
+                            <div className="grid gap-4 md:col-span-2 lg:grid-cols-2">
                                 <div className="grid content-start gap-2">
                                     <Label>Catatan progres (opsional)</Label>
                                     <textarea
@@ -984,18 +852,6 @@ export default function NotaryOrdersShow({
                                         }
                                     />
                                     <InputError message={progress.errors.catatan} />
-                                </div>
-                                <div className="grid content-start gap-2">
-                                    <Label>Kendala (opsional)</Label>
-                                    <textarea
-                                        className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm lg:min-h-32"
-                                        value={progress.data.kendala}
-                                        placeholder="Tuliskan kendala yang menghambat pekerjaan"
-                                        onChange={(e) =>
-                                            progress.setData('kendala', e.target.value)
-                                        }
-                                    />
-                                    <InputError message={progress.errors.kendala} />
                                 </div>
                                 <div className="grid content-start gap-2">
                                     <Label>Bukti pendukung (opsional)</Label>
@@ -1095,16 +951,13 @@ export default function NotaryOrdersShow({
                         </div>
                         <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <div className="grid w-full gap-2 lg:w-auto lg:flex lg:flex-wrap">
+                                <Button type="button" variant="outline" disabled={!progress.data.order_collateral_job_id} onClick={openIssue}>
+                                    Catat kendala
+                                </Button>
                                 {canViewDocuments && canRequestAdditionalDocuments && (
                                     <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] lg:w-auto" onClick={() => setDocumentRequestOpen(true)}>
                                         <FileText className="size-4" />
                                         Minta dokumen tambahan
-                                    </Button>
-                                )}
-                                {canViewDocuments && canExtendCovernote && (
-                                    <Button type="button" variant="outline" className="w-full border-[var(--brand-yellow-start)] bg-[var(--brand-yellow-middle)] text-[var(--brand-blue)] hover:bg-[var(--brand-yellow-end)] hover:text-[var(--brand-blue)] lg:w-auto" onClick={() => setCovernoteOpen(true)}>
-                                        <Save className="size-4" />
-                                        Perpanjang covernote
                                     </Button>
                                 )}
                             </div>
@@ -1115,6 +968,34 @@ export default function NotaryOrdersShow({
                         </div>
                     </form>
                 )}
+
+                <Sheet open={issueOpen} onOpenChange={setIssueOpen}>
+                    <SheetContent className="w-[min(100vw,440px)] overflow-y-auto sm:max-w-md">
+                        <SheetHeader>
+                            <SheetTitle>Catat kendala</SheetTitle>
+                            <SheetDescription>Kendala dicatat terpisah dan tidak menyelesaikan langkah pekerjaan.</SheetDescription>
+                        </SheetHeader>
+                        <form onSubmit={submitIssue} className="mt-6 grid gap-5">
+                            <div className="grid gap-1 text-sm">
+                                <span className="text-muted-foreground">Pekerjaan</span>
+                                <span className="font-medium">{selectedCollateral?.jobs?.find((job: any) => String(job.id) === issue.data.order_collateral_job_id)?.job_type?.name ?? 'Pilih pekerjaan'}</span>
+                                <span className="text-xs text-muted-foreground">{selectedCollateral?.nama_agunan ?? 'Agunan'}</span>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="issue-description">Kendala *</Label>
+                                <textarea id="issue-description" required maxLength={2000} className="min-h-32 rounded-md border bg-background px-3 py-2 text-sm" value={issue.data.description} onChange={(event) => issue.setData('description', event.target.value)} placeholder="Jelaskan hambatan dan dampaknya pada pekerjaan" />
+                                <InputError message={issue.errors.description} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label>Bukti kendala (opsional)</Label>
+                                <SimFileUpload value={issue.data.evidence} accept="application/pdf,image/*" onChange={(file) => issue.setData('evidence', file)} label="Pilih bukti kendala" />
+                                <p className="text-xs text-muted-foreground">PDF atau gambar, maksimal 10 MB.</p>
+                                <InputError message={issue.errors.evidence} />
+                            </div>
+                            <Button disabled={issue.processing || !issue.data.description.trim()}>Simpan kendala</Button>
+                        </form>
+                    </SheetContent>
+                </Sheet>
 
                 {canViewDocuments && (
                     <details open className="sim-panel group overflow-hidden">
@@ -1535,19 +1416,24 @@ export default function NotaryOrdersShow({
 
 function NotaryActivityDrawer({
     order,
+    canResolveIssues,
     canValidateProgress,
     onOpenEvidence,
     onOpenFinalDocuments,
 }: {
     order: any;
+    canResolveIssues: boolean;
     canValidateProgress: boolean;
     onOpenEvidence: (item: any) => void;
     onOpenFinalDocuments: (documents: any[]) => void;
 }) {
     const [tab, setTab] = useState<'status' | 'progress'>('status');
+    const [filterCollateralId, setFilterCollateralId] = useState('all');
+    const [filterJobId, setFilterJobId] = useState('all');
     const statusHistories = [...(order.status_histories ?? [])].sort(newestFirst);
-    const progressItems = [...(order.progress ?? [])].sort(newestFirst);
-    const items = tab === 'status' ? statusHistories : progressItems;
+    const progressItems = withIssueEvents(order.progress ?? [], order.progress_issues ?? []);
+    const filteredProgress = progressItems.filter((item: any) => activityMatches(item, filterCollateralId, filterJobId));
+    const items = tab === 'status' ? statusHistories : filteredProgress;
 
     return (
         <Sheet>
@@ -1583,6 +1469,7 @@ function NotaryActivityDrawer({
                         </button>
                     ))}
                 </div>
+                {tab === 'progress' && <ActivityFilters collaterals={order.collaterals ?? []} items={filteredProgress} collateralId={filterCollateralId} jobId={filterJobId} onCollateralChange={(value) => { setFilterCollateralId(value); setFilterJobId('all'); }} onJobChange={setFilterJobId} />}
                 <div className="min-h-0 flex-1 overflow-y-auto divide-y">
                     {items.length === 0 ? (
                         <div className="p-4 text-sm text-muted-foreground">
@@ -1609,6 +1496,7 @@ function NotaryActivityDrawer({
                         ))
                     ) : (
                         items.map((item: any) => {
+                            if (item.activity_type?.startsWith('issue')) return <ProgressIssueActivity key={item.activity_key} issue={item} orderId={order.id} canResolve={canResolveIssues} resolvedEvent={item.activity_type === 'issue-resolved'} evidenceBase="notary/orders" />;
                             const finalDocuments = (order.documents ?? []).filter(
                                 (document: any) => document.document_type === 'final' && Number(document.order_collateral_id) === Number(item.order_collateral_id),
                             );
@@ -1619,10 +1507,6 @@ function NotaryActivityDrawer({
                                 ?.sort((left: any, right: any) => Number(left.sort_order ?? 0) - Number(right.sort_order ?? 0))
                                 ?.map((step: any) => step.name) ?? [];
                             const isFinal = stepNames.at(-1)?.toLowerCase() === String(item.status ?? '').toLowerCase();
-                            const kendalaItems = String(item.kendala ?? '')
-                                .split(/\r?\n/)
-                                .map((entry: string) => entry.trim())
-                                .filter(Boolean);
 
                             return (
                                 <div key={item.id} className="grid min-w-0 gap-2 p-3 text-sm">
@@ -1631,27 +1515,8 @@ function NotaryActivityDrawer({
                                             <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
                                             <div className="min-w-0 flex-1">
                                             <div className="break-words font-medium">{progressLabel(item.status)}</div>
-                                            <div className="mt-1 break-words text-xs text-muted-foreground">{item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Agunan'}</div>
+                                            <div className="mt-1 break-words text-xs text-muted-foreground">{item.collateral?.nama_agunan ?? 'Agunan'} · {item.job?.job_type?.name ?? item.collateral?.job_type?.name ?? 'Pekerjaan'}</div>
                                             {item.catatan && <p className="mt-1 break-words text-xs text-muted-foreground">{item.catatan}</p>}
-                                            {kendalaItems.length > 0 && (
-                                                <div className="mt-2 rounded-md border bg-muted/20 p-2.5">
-                                                    <div className="mb-1.5 text-xs font-medium">Riwayat kendala ({kendalaItems.length})</div>
-                                                    <div className="space-y-2">
-                                                        {kendalaItems.map((entry: string, index: number) => {
-                                                            const separatorIndex = entry.indexOf(' — ');
-                                                            const timestamp = separatorIndex >= 0 ? entry.slice(0, separatorIndex) : null;
-                                                            const description = separatorIndex >= 0 ? entry.slice(separatorIndex + 3) : entry;
-
-                                                            return (
-                                                                <div key={`${item.id}-kendala-${index}`} className="border-t pt-2 first:border-t-0 first:pt-0">
-                                                                    {timestamp && <time className="block text-[11px] text-muted-foreground">{timestamp}</time>}
-                                                                    <p className="break-words text-xs">{description}</p>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
-                                            )}
                                             <p className="mt-1 break-words text-xs text-muted-foreground">Oleh {item.user?.name ?? 'Notaris'}</p>
                                             {item.validated_at && <p className="mt-1 break-words text-xs text-muted-foreground">Divalidasi oleh {item.validator?.name ?? 'Admin Legal'} · {formatTimelineDate(item.validated_at)}</p>}
                                             <div className="mt-2 flex flex-wrap gap-2">
@@ -1745,23 +1610,23 @@ function orderStatusLabel(
     const labels: Record<string, string> = {
         draft: 'Draft',
         diajukan: 'Diajukan',
-        menunggu_approval: 'Menunggu approval',
+        menunggu_approval: 'Menunggu approval order',
         perlu_perbaikan_order: 'Perlu perbaikan order',
-        disetujui_kepala_cabang: 'Disetujui approver cabang',
+        disetujui_kepala_cabang: 'Siap dikirim ke notaris',
         menunggu_verifikasi_notaris: 'Menunggu verifikasi notaris',
         perlu_pengalihan_notaris: 'Perlu pengalihan notaris',
-        persiapan_pekerjaan: 'Persiapan pekerjaan notaris',
-        menunggu_approval_covernote: 'Menunggu approval biaya & covernote',
-        menunggu_approval_covernote_kepala_cabang:
-            'Menunggu approval covernote Kepala Cabang',
-        perbaikan_covernote: 'Perbaikan biaya & covernote',
-        covernote_disetujui: 'Covernote disetujui',
+        persiapan_pekerjaan: 'Menunggu covernote awal dari Admin Legal',
+        menunggu_persiapan_biaya: 'Menunggu persiapan biaya notaris',
+        menunggu_approval_covernote: 'Menunggu approval biaya notaris',
+        menunggu_approval_covernote_kepala_cabang: 'Menunggu approval biaya notaris',
+        perbaikan_covernote: 'Perbaikan biaya notaris',
+        covernote_disetujui: 'Pekerjaan berlangsung',
         perbaikan_dokumen: 'Perbaikan dokumen',
-        dokumen_valid: 'Dokumen valid',
-        proses_akta: 'Proses akta',
-        proses_bpn_samsat: 'Proses BPN/Samsat',
-        draft_diunggah: 'Draft diunggah',
-        menunggu_validasi_bpr: 'Menunggu validasi BPR',
+        dokumen_valid: 'Pekerjaan berlangsung',
+        proses_akta: 'Pekerjaan berlangsung',
+        proses_bpn_samsat: 'Pekerjaan berlangsung',
+        draft_diunggah: 'Menunggu validasi dokumen final',
+        menunggu_validasi_bpr: 'Menunggu validasi dokumen final',
         dokumen_final_diunggah: 'Dokumen final diunggah',
         dokumen_fisik_diterima: 'Dokumen final tervalidasi',
         selesai: 'Selesai',
@@ -1774,7 +1639,7 @@ function orderStatusLabel(
     );
 
     if (key === 'menunggu_approval_covernote' && !covernoteComplete) {
-        return 'Menunggu covernote notaris';
+        return 'Menunggu covernote Admin Legal';
     }
 
     return key ? (labels[key] ?? progressLabel(key)) : 'Status order';

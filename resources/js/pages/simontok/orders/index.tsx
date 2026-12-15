@@ -10,7 +10,6 @@ import { SimSelect } from '@/components/sim-select';
 import type { OrderListItem, Paginated } from '@/types';
 import { SimTableSortHeader } from '@/components/sim-table';
 import { SimTable } from '@/components/sim-table';
-import { useSimTableSort } from '@/components/sim-table';
 import { SimPagination } from '@/components/sim-pagination';
 
 type StatusOption = { value: string; label: string };
@@ -42,6 +41,8 @@ export default function OrdersIndex({
         age: string;
         covernote: string;
         doc: string;
+        sort: string;
+        direction: 'asc' | 'desc';
     };
     statuses: StatusOption[];
     stages: StatusOption[];
@@ -50,7 +51,14 @@ export default function OrdersIndex({
     const { auth } = usePage<{ auth: { permissions?: string[] } }>().props;
     const canCreate = auth.permissions?.includes('orders.create') ?? false;
     const { data, setData } = useForm(filters);
-    const { sortedRows: sortedOrders, sort, setSort, toggleSort } = useSimTableSort(orders.data, 'created_at', 'desc');
+    const sort = { key: filters.sort || 'created_at', direction: filters.direction || 'desc' };
+    const sortedOrders = orders.data;
+    const changeSort = (key: string, direction?: string) => {
+        const nextDirection = direction ?? (sort.key === key ? (sort.direction === 'asc' ? 'desc' : 'asc') : (key === 'created_at' ? 'desc' : 'asc'));
+        const next = { ...data, sort: key, direction: nextDirection, page: '1' };
+        setData(next as any);
+        router.get('/orders', next, { preserveState: true, preserveScroll: true, replace: true });
+    };
     const submit = () => {
         router.get('/orders', data, { preserveState: true, replace: true });
     };
@@ -113,7 +121,7 @@ export default function OrdersIndex({
                     { label: 'Order aktif', active: data.active === '1', onSelect: () => go({ active: '1' }) },
                     { label: 'Risiko aktif', active: data.risk === '1', onSelect: () => go({ risk: '1' }) },
                     { label: 'Menunggu notaris', active: data.status === 'menunggu_verifikasi_notaris', onSelect: () => go({ status: 'menunggu_verifikasi_notaris' }) },
-                    { label: 'Validasi BPR', active: data.status === 'menunggu_validasi_bpr', onSelect: () => go({ status: 'menunggu_validasi_bpr' }) },
+                    { label: 'Menunggu validasi dokumen final', active: ['draft_diunggah', 'menunggu_validasi_bpr'].includes(data.status), onSelect: () => go({ status: 'draft_diunggah' }) },
                     { label: 'Tagihan menunggu pemeriksaan', active: data.payment === 'requested', onSelect: () => go({ payment: 'requested' }) },
                 ]} activeChips={activeChips}>
                     <div className="grid gap-2"><label className="text-sm font-medium">Status order</label><SimSelect ariaLabel="Status order" value={data.status} onChange={(value) => setData('status', value)} options={statuses.map((status) => ({ value: status.value, label: status.label }))} placeholder="Semua status" /></div>
@@ -139,14 +147,14 @@ export default function OrdersIndex({
                         <table className="sim-table min-w-[1240px]">
                             <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                                 <tr>
-                                    <SimTableSortHeader active={sort.key === 'order_no'} direction={sort.direction} onClick={() => toggleSort('order_no')}>Order</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'customer_name'} direction={sort.direction} onClick={() => toggleSort('customer_name')}>Nasabah</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'branch'} direction={sort.direction} onClick={() => toggleSort('branch')}>Cabang / Notaris</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'status'} direction={sort.direction} onClick={() => toggleSort('status')}>Posisi / status</SimTableSortHeader>
-                                    <th className="px-4 py-3 font-medium">SLA</th>
-                                    <SimTableSortHeader active={sort.key === 'documents_count'} direction={sort.direction} onClick={() => toggleSort('documents_count')}>Dokumen</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'payment_status'} direction={sort.direction} onClick={() => toggleSort('payment_status')}>Pembayaran</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'created_at'} direction={sort.direction} onClick={() => toggleSort('created_at')}>Tanggal</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'order_no'} direction={sort.direction as any} onClick={() => changeSort('order_no')}>Order</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'customer_name'} direction={sort.direction as any} onClick={() => changeSort('customer_name')}>Nasabah</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'branch'} direction={sort.direction as any} onClick={() => changeSort('branch')}>Cabang / Notaris</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'status'} direction={sort.direction as any} onClick={() => changeSort('status')}>Posisi / status</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'sla'} direction={sort.direction as any} onClick={() => changeSort('sla')}>SLA</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'documents_count'} direction={sort.direction as any} onClick={() => changeSort('documents_count')}>Dokumen</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'payment_status'} direction={sort.direction as any} onClick={() => changeSort('payment_status')}>Pembayaran</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'created_at'} direction={sort.direction as any} onClick={() => changeSort('created_at')}>Tanggal</SimTableSortHeader>
                                     <th className="px-4 py-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
@@ -193,8 +201,8 @@ export default function OrdersIndex({
                                 className="min-w-0 flex-1 bg-transparent text-right outline-none"
                                 value={`${String(sort.key)}:${sort.direction}`}
                                 onChange={(event) => {
-                                    const [key, direction] = event.target.value.split(':') as [keyof OrderItem, 'asc' | 'desc'];
-                                    setSort({ key, direction });
+                                    const [key, direction] = event.target.value.split(':');
+                                    changeSort(key, direction);
                                 }}
                             >
                                 <option value="created_at:desc">Tanggal terbaru</option>

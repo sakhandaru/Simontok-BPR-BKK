@@ -149,7 +149,8 @@ UI mengikuti aturan bisnis berikut:
 
 - Dokumen awal dilengkapi Admin Legal sebelum order dikirim.
 - Notaris hanya menerima atau menolak order pada tahap verifikasi awal. Notaris tidak meminta revisi pada tahap tersebut.
-- Covernote diunggah Notaris setelah order diterima dan baru membuka progres setelah disetujui Admin Legal.
+- Setelah notaris menerima dokumen, Admin Legal mengunggah covernote PDF. Notaris baru dapat mengisi langkah dan biaya setelah unggahan tersedia; progres terbuka setelah persetujuan Admin Legal.
+- Setelah covernote awal disetujui, Admin Legal dan notaris memakai card covernote yang sama. Keduanya dapat mengunggah perpanjangan yang langsung aktif tanpa persetujuan silang. Koreksi selalu menjadi versi baru dengan alasan wajib; versi lama tetap terlihat dalam riwayat.
 - Dokumen tambahan baru dapat diminta setelah covernote disetujui.
 - Langkah progres diselesaikan berurutan. Langkah terakhir wajib menyertakan dokumen final.
 - Upload dokumen final otomatis mengajukan paket untuk validasi Admin Legal setelah seluruh agunan lengkap.
@@ -183,7 +184,7 @@ Referensi dashboard modern dipakai terutama untuk rasa penggunaan: cepat, tenang
 ### UX berbasis role
 
 - Admin Legal berfokus pada validasi, review dokumen, permintaan dokumen, pemeriksaan tagihan, dan pencatatan pembayaran.
-- Notaris berfokus pada penerimaan order, covernote, progres, dokumen final, dan permintaan dokumen tambahan.
+- Notaris berfokus pada penerimaan order, langkah dan biaya, progres, dokumen final, dan permintaan dokumen tambahan.
 - Pimpinan Cabang berfokus pada keputusan yang memang menjadi kewenangannya, dengan akses review terhadap dokumen dan catatan relevan.
 - Setiap role melihat istilah, aksi, dan informasi yang sesuai dengan tanggung jawabnya. Jangan menampilkan kontrol yang tidak dapat dipakai.
 - Status menjadi sumber kebenaran tunggal. Badge, timeline, tombol, notifikasi, dan ringkasan harus membaca state yang sama.

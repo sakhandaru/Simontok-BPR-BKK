@@ -11,17 +11,50 @@ use App\Support\Audit;
 use App\Support\DocumentArchiveService;
 use App\Support\InAppNotification;
 use App\Support\OrderRisk;
-use App\Services\CovernotePdfService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CovernoteController extends Controller
 {
+    public function storeOrder(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($request->user()?->hasPermission('covernotes.manage') && $order->isVisibleTo($request->user()), 403);
+        abort_unless($order->status === TrackAStatus::PersiapanPekerjaan, 422, 'Covernote awal hanya dapat diunggah setelah notaris menerima dokumen.');
+
+        $data = $request->validate([
+            'covernote_start' => ['required', 'date'],
+            'covernote_end' => ['required', 'date', 'after_or_equal:covernote_start'],
+            'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+        $file = $data['file'];
+        $path = $file->store("documents/{$order->order_no}/covernote", 'local');
+
+        DB::transaction(function () use ($request, $order, $data, $file, $path): void {
+            $order->update([
+                'status' => TrackAStatus::MenungguPersiapanBiaya,
+                'covernote_no' => null,
+                'covernote_start' => $data['covernote_start'],
+                'covernote_end' => $data['covernote_end'],
+                'covernote_file_path' => $path,
+            ]);
+            DocumentArchiveService::archiveFile($request, Order::class, $order->id, 'covernote', 'covernote', 'covernote', 'Covernote', $file->getClientOriginalName(), $path, $file->getSize(), [
+                'order_id' => $order->id,
+                'source' => 'upload',
+                'covernote_start' => $data['covernote_start'],
+                'covernote_end' => $data['covernote_end'],
+            ], 'Covernote order diunggah Admin Legal.');
+            Audit::record($request, 'covernotes', $order, 'upload', 'Admin Legal mengunggah covernote order.');
+            InAppNotification::forNotary($order, 'Covernote tersedia', "Covernote order {$order->order_no} telah diunggah Admin Legal. Isi langkah dan biaya pekerjaan untuk melanjutkan.");
+        });
+
+        return back()->with('success', 'Covernote diunggah. Notaris dapat melanjutkan persiapan pekerjaan.');
+    }
+
     public function previewOrder(Request $request, Order $order): BinaryFileResponse
     {
         abort_unless($order->isVisibleTo($request->user()), 404);
@@ -50,118 +83,126 @@ class CovernoteController extends Controller
         ]);
     }
 
-    public function extend(Request $request, Order $order, CovernotePdfService $pdfService): RedirectResponse
+    public function extend(Request $request, Order $order): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user?->notary_id && $order->notary_id === $user->notary_id, 404);
-        abort_unless(! $order->hasPendingCovernoteApproval(), 422, 'Aktivitas notaris dikunci sampai covernote yang diajukan mendapat keputusan Admin Legal.');
-        abort_unless($order->sent_to_notary_at !== null, 422, 'Covernote belum tersedia sebelum order dikirim ke notaris.');
-        abort_unless(! in_array($order->status, [TrackAStatus::Draft, TrackAStatus::MenungguApproval, TrackAStatus::PerluPerbaikanOrder], true), 422, 'Covernote belum tersedia pada tahap order ini.');
-        abort_unless($order->covernote_end !== null, 422, 'Tanggal jatuh tempo covernote belum tersedia.');
-
-        $source = $request->validate(['source' => ['required', 'in:upload,generate']])['source'];
-        if ($source === 'generate') {
-            $request->merge(['issued_on' => today()->toDateString()]);
-        }
+        abort_unless($user && $order->isVisibleTo($user), 404);
+        abort_unless(
+            ($user->notary_id && $order->notary_id === $user->notary_id && $user->hasPermission('notary.actions'))
+            || (! $user->notary_id && $user->hasPermission('covernotes.manage') && ($user->isCentralUser() || $user->branchScopeId() === $order->branch_id)),
+            403,
+        );
+        abort_unless($order->canUpdateCovernoteVersion(), 422, 'Perpanjangan tersedia pada order aktif setelah covernote awal disetujui.');
 
         $data = $request->validate([
-            'source' => ['required', 'in:upload,generate'],
+            'change_type' => ['required', 'in:extension,correction'],
+            'correction_reason' => ['required_if:change_type,correction', 'nullable', 'string', 'max:2000'],
+            'base_file_path' => ['required', 'string'],
             'issued_on' => ['required', 'date'],
-            'new_end' => ['required', 'date', 'after:'.$order->covernote_end->toDateString(), 'after_or_equal:issued_on'],
+            'new_end' => ['required', 'date', 'after_or_equal:issued_on'],
             'catatan' => ['nullable', 'string', 'max:2000'],
-            'file' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ]);
-        if ($data['source'] === 'upload') {
-            $request->validate(['file' => ['required', 'file', 'mimes:pdf', 'max:10240']]);
-        } else {
-            abort_if($request->hasFile('file'), 422, 'Pilih satu cara untuk membuat covernote perpanjangan.');
+
+        if ($data['change_type'] === 'extension' && in_array($order->status, [TrackAStatus::Selesai], true)) {
+            throw ValidationException::withMessages(['change_type' => 'Perpanjangan baru tidak tersedia untuk order selesai. Gunakan koreksi jika data atau file covernote perlu diperbaiki.']);
+        }
+
+        if ($data['change_type'] === 'correction' && blank(trim($data['correction_reason'] ?? ''))) {
+            throw ValidationException::withMessages(['correction_reason' => 'Alasan koreksi wajib diisi.']);
         }
 
         $issuedOn = Carbon::parse($data['issued_on']);
-        $newEnd = Carbon::parse($data['new_end']);
-        $path = $data['source'] === 'upload'
-            ? $request->file('file')->store("documents/{$order->order_no}/covernote", 'local')
-            : $this->storeGeneratedPdf(
-                $order,
-                $pdfService->generate($order, $issuedOn, $issuedOn, $newEnd, true),
-                'perpanjangan',
+        DB::transaction(function () use ($request, $order, $data, $issuedOn, $user): void {
+            $current = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            abort_unless($current->isVisibleTo($user), 404);
+            abort_unless(
+                ($user->notary_id && $current->notary_id === $user->notary_id && $user->hasPermission('notary.actions'))
+                || (! $user->notary_id && $user->hasPermission('covernotes.manage') && ($user->isCentralUser() || $user->branchScopeId() === $current->branch_id)),
+                403,
             );
+            abort_unless($current->canUpdateCovernoteVersion(), 422, 'Perubahan covernote tidak tersedia lagi pada tahap order ini.');
+            if ($data['change_type'] === 'extension' && $current->status === TrackAStatus::Selesai) {
+                throw ValidationException::withMessages(['change_type' => 'Perpanjangan baru tidak tersedia untuk order selesai. Gunakan koreksi jika data atau file covernote perlu diperbaiki.']);
+            }
+            if ($current->covernote_file_path !== $data['base_file_path']) {
+                throw ValidationException::withMessages(['base_file_path' => 'Covernote sudah diperbarui pihak lain. Muat ulang halaman sebelum menyimpan.']);
+            }
+            if ($data['change_type'] === 'extension') {
+                abort_unless(Carbon::parse($data['new_end'])->gt($current->covernote_end), 422, 'Tanggal akhir perpanjangan harus lebih baru dari covernote aktif.');
+            }
 
-        DB::transaction(function () use ($request, $order, $data, $issuedOn, $path) {
-            $extension = $order->covernoteExtensions()->create([
-                'old_end' => $order->covernote_end,
+            $file = $request->file('file');
+            $path = $file->store("documents/{$order->order_no}/covernote", 'local');
+            $extension = $current->covernoteExtensions()->create([
+                'old_end' => $current->covernote_end,
                 'new_end' => $data['new_end'],
                 'issued_on' => $issuedOn,
-                'extended_by' => $request->user()->id,
+                'extended_by' => $user->id,
                 'catatan' => $data['catatan'] ?? null,
                 'file_path' => $path,
-                'source' => $data['source'],
-                'status' => 'menunggu_approval',
+                'source' => 'upload',
+                'change_type' => $data['change_type'],
+                'correction_reason' => $data['change_type'] === 'correction' ? trim($data['correction_reason']) : null,
+                'status' => 'aktif',
                 'created_at' => now(),
             ]);
-
-            Audit::record($request, 'covernotes', $order, 'request_extension', 'Notaris mengajukan perpanjangan covernote order.', [
-                'extension_id' => $extension->id,
-                'source' => $data['source'],
-                'old_end' => $order->covernote_end?->toDateString(),
-                'issued_on' => $issuedOn->toDateString(),
-                'new_end' => $data['new_end'],
-            ]);
-            InAppNotification::forOrderMaker($order, 'Perpanjangan covernote menunggu approval', "Perpanjangan covernote order {$order->order_no} menunggu approval Admin Legal.");
-        });
-
-        return back()->with('success', 'Perpanjangan covernote diajukan untuk approval Admin Legal.');
-    }
-
-    public function approveExtension(Request $request, Order $order, CovernoteExtension $extension): RedirectResponse
-    {
-        abort_unless($order->isVisibleTo($request->user()), 404);
-        abort_unless($extension->order_id === $order->id && $request->user()->hasPermission('covernotes.approve') && $extension->status === 'menunggu_approval', 422);
-
-        DB::transaction(function () use ($request, $order, $extension) {
-            $extension->update(['status' => 'disetujui', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
-            $order->update([
+            $current->covernoteExtensions()
+                ->where('id', '!=', $extension->id)
+                ->whereIn('status', ['aktif', 'menunggu_approval'])
+                ->update([
+                    'status' => 'diarsipkan',
+                    'approved_by' => null,
+                    'approved_at' => null,
+                    'rejection_reason' => null,
+                ]);
+            $current->update([
                 'covernote_no' => null,
-                'covernote_start' => $extension->issued_on,
-                'covernote_end' => $extension->new_end,
-                'covernote_file_path' => $extension->file_path,
+                'covernote_start' => $issuedOn->toDateString(),
+                'covernote_end' => $data['new_end'],
+                'covernote_file_path' => $path,
             ]);
-            $order->collaterals()->update([
+            $current->collaterals()->update([
                 'covernote_no' => null,
-                'covernote_start' => $extension->issued_on,
-                'covernote_end' => $extension->new_end,
-                'covernote_file_path' => $extension->file_path,
-                'covernote_status' => TrackCCovernoteStatus::Aktif,
+                'covernote_start' => $issuedOn->toDateString(),
+                'covernote_end' => $data['new_end'],
+                'covernote_file_path' => $path,
+                'covernote_status' => match (true) {
+                    Carbon::parse($data['new_end'])->lt(today()) => TrackCCovernoteStatus::Kedaluwarsa,
+                    Carbon::parse($data['new_end'])->diffInDays(today()) <= 7 => TrackCCovernoteStatus::MendekatiJatuhTempo,
+                    default => TrackCCovernoteStatus::Aktif,
+                },
             ]);
-            $order->collaterals()->increment('extension_count');
+            if ($data['change_type'] === 'extension') {
+                $current->collaterals()->increment('extension_count');
+            }
 
-            DocumentArchiveService::archiveFile($request, Order::class, $order->id, 'covernote', 'covernote', 'covernote', 'Covernote perpanjangan', basename($extension->file_path), $extension->file_path, Storage::disk('local')->size($extension->file_path), [
+            DocumentArchiveService::archiveFile($request, Order::class, $order->id, 'covernote', 'covernote', 'covernote', $data['change_type'] === 'correction' ? 'Koreksi covernote' : 'Covernote perpanjangan', $file->getClientOriginalName(), $path, $file->getSize(), [
                 'order_id' => $order->id,
                 'extension_id' => $extension->id,
-                'source' => $extension->source,
-                'issued_on' => $extension->issued_on?->toDateString(),
-                'covernote_start' => $extension->issued_on?->toDateString(),
-                'covernote_end' => $extension->new_end?->toDateString(),
-            ], 'Perpanjangan covernote disetujui.');
-
-            OrderRisk::refresh($order->fresh());
-            Audit::record($request, 'covernotes', $order, 'approve_extension', 'Perpanjangan covernote order disetujui Admin Legal.', ['extension_id' => $extension->id]);
-            InAppNotification::forNotary($order, 'Perpanjangan covernote disetujui', "Perpanjangan covernote order {$order->order_no} disetujui Admin Legal.");
+                'source' => 'upload',
+                'change_type' => $data['change_type'],
+                'correction_reason' => $extension->correction_reason,
+                'issued_on' => $issuedOn->toDateString(),
+                'covernote_start' => $issuedOn->toDateString(),
+                'covernote_end' => $data['new_end'],
+            ], $data['change_type'] === 'correction' ? 'Koreksi covernote dengan alasan.' : 'Perpanjangan covernote diunggah.');
+            OrderRisk::refresh($current->fresh());
+            Audit::record($request, 'covernotes', $current, $data['change_type'], 'Versi covernote baru langsung aktif.', [
+                'extension_id' => $extension->id,
+                'old_end' => $extension->old_end?->toDateString(),
+                'new_end' => $data['new_end'],
+                'reason' => $extension->correction_reason,
+            ]);
+            if ($user->notary_id) {
+                InAppNotification::forOperationalActivity($current, $user, "Versi covernote order {$order->order_no} yang diunggah notaris sudah aktif.", 'covernote_extension');
+            } else {
+                InAppNotification::forNotary($current, 'Covernote diperbarui Admin Legal', "Versi covernote order {$order->order_no} yang diunggah Admin Legal sudah aktif.");
+                InAppNotification::forOperationalActivity($current, $user, "Versi covernote order {$order->order_no} yang diunggah Admin Legal sudah aktif.", 'covernote_extension');
+            }
         });
 
-        return back()->with('success', 'Perpanjangan covernote disetujui.');
-    }
-
-    public function rejectExtension(Request $request, Order $order, CovernoteExtension $extension): RedirectResponse
-    {
-        abort_unless($order->isVisibleTo($request->user()), 404);
-        abort_unless($extension->order_id === $order->id && $request->user()->hasPermission('covernotes.approve') && $extension->status === 'menunggu_approval', 422);
-        $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
-        $extension->update(['status' => 'ditolak', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'rejection_reason' => $data['reason']]);
-        Audit::record($request, 'covernotes', $order, 'reject_extension', 'Perpanjangan covernote dikembalikan untuk perbaikan.', ['extension_id' => $extension->id, 'reason' => $data['reason']]);
-        InAppNotification::forNotary($order, 'Perpanjangan covernote perlu diperbaiki', "Perpanjangan covernote order {$order->order_no} dikembalikan Admin Legal.");
-
-        return back()->with('success', 'Perpanjangan covernote dikembalikan untuk perbaikan.');
+        return back()->with('success', 'Versi covernote baru aktif dan tersimpan dalam riwayat.');
     }
 
     public function refreshRisk(Request $request, Order $order): RedirectResponse
@@ -191,11 +232,4 @@ class CovernoteController extends Controller
         return back()->with('success', 'Status covernote diperbarui.');
     }
 
-    private function storeGeneratedPdf(Order $order, string $contents, string $suffix): string
-    {
-        $path = "documents/{$order->order_no}/covernote/covernote-{$suffix}-".Str::uuid().'.pdf';
-        Storage::disk('local')->put($path, $contents);
-
-        return $path;
-    }
 }

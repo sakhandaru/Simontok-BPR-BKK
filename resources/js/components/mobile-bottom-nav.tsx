@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { NotificationMenu } from '@/components/notification-menu';
 import {
     Dialog,
     DialogContent,
@@ -57,6 +58,7 @@ export function MobileBottomNav() {
                   items: can('notary.portal')
                       ? [
                             { label: 'Portal Notaris', href: '/notary/orders', icon: UserCheck },
+                            { label: 'Pekerjaan saya', href: '/notary/work-queue', icon: ListTodo },
                             { label: 'Arsip Dokumen Saya', href: '/notary/document-archives', icon: Archive },
                         ]
                       : [],
@@ -124,6 +126,7 @@ export function MobileBottomNav() {
                             <item.icon className="size-5" />
                         </Link>
                     ))}
+                    {(can('orders.view') || can('notary.portal')) && <NotificationMenu mobile />}
                     <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
                         <DialogTrigger asChild>
                             <Button variant="ghost" size="icon" className="size-11 justify-center rounded-full text-muted-foreground" aria-label="Buka menu" aria-expanded={menuOpen}>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TrackBDocStatus;
+use App\Enums\TrackAStatus;
 use App\Enums\TrackDPaymentStatus;
 use App\Models\Order;
 use App\Models\Permission;
@@ -199,5 +200,36 @@ class WorkflowSeederTest extends TestCase
                 'new_end' => now()->addMonth()->toDateString(),
             ])
             ->assertStatus(422);
+    }
+
+    public function test_admin_legal_uploads_covernote_before_notary_can_prepare_steps(): void
+    {
+        Storage::fake('local');
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoFullDataSeeder::class);
+
+        $legal = User::where('email', 'legal')->firstOrFail();
+        $notary = User::where('email', 'notaris')->firstOrFail();
+        $order = Order::where('order_no', 'DEMO-0006')->firstOrFail();
+        $order->update(['notary_id' => $notary->notary_id]);
+
+        $this->actingAs($notary)->post(route('notary.orders.accept-documents', $order))->assertRedirect();
+        $this->assertSame(TrackAStatus::PersiapanPekerjaan, $order->fresh()->status);
+        $this->actingAs($notary)->put(route('notary.orders.step-fees.update', $order), ['fees' => []])->assertStatus(422);
+        $this->actingAs($notary)->post("/notary/orders/{$order->id}/covernote")->assertNotFound();
+
+        $this->actingAs($legal)->post(route('orders.covernote.store', $order), [
+            'covernote_start' => today()->toDateString(),
+            'covernote_end' => today()->addMonth()->toDateString(),
+            'file' => UploadedFile::fake()->create('covernote.pdf', 200, 'application/pdf'),
+        ])->assertRedirect();
+
+        $this->assertNotNull($order->fresh()->covernote_file_path);
+        Storage::disk('local')->assertExists($order->fresh()->covernote_file_path);
+        $this->assertDatabaseHas('document_archives', [
+            'documentable_id' => $order->id,
+            'document_type' => 'covernote',
+            'uploaded_by' => $legal->id,
+        ]);
     }
 }

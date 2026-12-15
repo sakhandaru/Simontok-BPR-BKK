@@ -17,7 +17,7 @@ class CovernoteExtension extends Model
         'extended_by',
         'catatan',
         'file_path',
-        'source',
+        'source', 'change_type', 'correction_reason',
         'status', 'approved_by', 'approved_at', 'rejection_reason',
         'created_at',
     ];
@@ -31,6 +31,11 @@ class CovernoteExtension extends Model
             'created_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
+    }
+
+    public function isActiveVersion(): bool
+    {
+        return $this->status === 'aktif';
     }
 
     public function collateral(): BelongsTo

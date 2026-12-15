@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
@@ -30,7 +30,7 @@ export function useLiveNotifications(): void {
     const { auth, systemSettings } = usePage<PageProps>().props;
     const since = useRef(new Date().toISOString());
     const audio = useRef<HTMLAudioElement | null>(null);
-    const canReceive = Boolean(auth?.user && !auth.user.notary_id && auth.role !== 'auditor' && systemSettings?.early_warning_enabled !== false);
+    const canReceive = Boolean(auth?.user && auth.role !== 'auditor' && (auth.user.notary_id || systemSettings?.early_warning_enabled !== false));
 
     useEffect(() => {
         if (!canReceive) return;
@@ -65,6 +65,7 @@ export function useLiveNotifications(): void {
                     const soundAllowed = notification.priority !== 'normal' && (systemSettings?.sound_priority === 'critical' ? notification.priority === 'critical' : true) && !inQuietHours;
                     if (soundAllowed) audio.current?.play().catch(() => undefined);
                 }
+                if (payload.notifications?.length) router.reload({ only: ['notifications'] });
             } catch {
                 // Persistent notifications remain available if polling is temporarily unavailable.
             }

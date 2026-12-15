@@ -60,7 +60,6 @@ export default function NotaryOrderTransition({
         [order.collaterals, stepFees],
     );
     const fees = useForm({ fees: initialFees });
-    const covernoteSubmission = useForm({ covernote_end: dateInput(order.covernote_end) });
     const status = statusValue(order.status);
     const isWaitingApproval = ['menunggu_approval_covernote', 'menunggu_approval_covernote_kepala_cabang'].includes(status);
     const covernoteReady = Boolean(order.covernote_start && order.covernote_end && order.covernote_file_path);
@@ -130,13 +129,6 @@ export default function NotaryOrderTransition({
         fees.setData('fees', next);
     };
 
-    const submitCovernoteDraft = (event: FormEvent) => {
-        event.preventDefault();
-        covernoteSubmission.post(`/notary/orders/${order.id}/covernote`, {
-            preserveScroll: true,
-        });
-    };
-
     const submitTransition = () => {
         router.post(`/notary/orders/${order.id}/transition/submit`, {}, { preserveScroll: true });
     };
@@ -154,7 +146,7 @@ export default function NotaryOrderTransition({
                         <p className="mt-1 text-sm text-muted-foreground">{order.order_no} · {order.customer_name} · {order.no_rekening}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" disabled={!canEditTransition || !agreement?.acknowledged || !feesComplete || !covernoteReady} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>
+                        {covernoteReady && <Button type="button" disabled={!canEditTransition || !agreement?.acknowledged || !feesComplete} onClick={submitTransition}><Send className="size-4" /> Ajukan biaya & covernote</Button>}
                         <Button variant="outline" asChild>
                             <Link href="/notary/orders"><ArrowLeft className="size-4" /> Kembali</Link>
                         </Button>
@@ -199,8 +191,9 @@ export default function NotaryOrderTransition({
                 {isWaitingApproval && (
                     <SimActionAlert tone="info" title="Menunggu approval Admin Legal Cabang" description="Biaya per langkah dan covernote sudah diajukan bersama. Perubahan hanya tersedia setelah Admin Legal mengembalikan pengajuan untuk perbaikan." />
                 )}
+                {!covernoteReady && <SimActionAlert tone="info" title="Menunggu covernote dari Admin Legal" description="Admin Legal perlu mengunggah covernote order terlebih dahulu. Setelah tersedia, Anda dapat menyetujui PKS dan mengisi langkah serta biaya pekerjaan." />}
 
-                <section className="sim-panel overflow-hidden">
+                {covernoteReady && <section className="sim-panel overflow-hidden">
                     <div className="sim-panel-header">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
@@ -234,9 +227,9 @@ export default function NotaryOrderTransition({
                             </div>
                         )}
                     </div>
-                </section>
+                </section>}
 
-                <section className="sim-panel overflow-hidden">
+                {covernoteReady && <section className="sim-panel overflow-hidden">
                     <div className="sim-panel-header">
                         <h2 className="font-medium">Langkah dan biaya pekerjaan</h2>
                                 <p className="mt-1 text-sm text-muted-foreground">Notaris mengatur langkah pekerjaan. Langkah Selesai ditambahkan otomatis dan tidak perlu diisi.</p>
@@ -271,25 +264,17 @@ export default function NotaryOrderTransition({
                             {canEditTransition && <><InputError message={(fees.errors as any).fees} /><Button type="submit" className="mt-4" disabled={fees.processing || !agreement?.acknowledged || !fees.isDirty || !feesComplete}><Save className="size-4" /> {fees.isDirty ? 'Simpan biaya langkah' : 'Biaya langkah tersimpan'}</Button></>}
                         </form>
                     )}
-                </section>
+                </section>}
 
                 <section className="sim-panel overflow-hidden">
                     <div className="sim-panel-header">
                         <h2 className="font-medium">Covernote</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">Satu covernote berlaku untuk seluruh order dan akan diajukan bersama biaya langkah.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Admin Legal mengunggah satu covernote untuk seluruh order.</p>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 text-sm">
-                        <div><div className="font-medium">{covernoteReady ? 'Draf covernote tersedia' : 'Covernote belum dibuat'}</div><div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start)} sampai {dateOnly(order.covernote_end)}</div></div>
-                        <SimStatusBadge label={covernoteReady ? 'Draf tersedia' : 'Belum dibuat'} tone={covernoteReady ? 'success' : 'neutral'} />
+                        <div><div className="font-medium">{covernoteReady ? 'Covernote tersedia' : 'Menunggu unggahan Admin Legal'}</div><div className="mt-1 text-muted-foreground">Berlaku {dateOnly(order.covernote_start)} sampai {dateOnly(order.covernote_end)}</div></div>
+                        <SimStatusBadge label={covernoteReady ? 'Tersedia' : 'Menunggu Admin Legal'} tone={covernoteReady ? 'success' : 'neutral'} />
                     </div>
-                    {canEditTransition && (
-                        <form onSubmit={submitCovernoteDraft} className="grid gap-4 p-4 md:grid-cols-2">
-                            <div className="grid gap-2"><Label>Tanggal mulai covernote</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">{dateOnly(order.tgl_realisasi)}</div><p className="text-xs text-muted-foreground">Mengikuti tanggal realisasi dari Nora.</p></div>
-                            <div className="grid gap-2"><Label>Tanggal berakhir covernote</Label><Input type="date" min={dateInput(order.tgl_realisasi)} value={covernoteSubmission.data.covernote_end} onChange={(event) => covernoteSubmission.setData('covernote_end', event.target.value)} /><InputError message={covernoteSubmission.errors.covernote_end} /></div>
-                            <div className="md:col-span-2 text-sm text-muted-foreground">Sistem akan membuat PDF dari data order dan menyimpannya pada arsip covernote order.</div>
-                            <Button type="submit" className="w-fit" disabled={covernoteSubmission.processing || !order.tgl_realisasi || !covernoteSubmission.data.covernote_end}><FileText className="size-4" /> Buat draf covernote</Button>
-                        </form>
-                    )}
                     {covernoteReady && <div className="p-4"><iframe title={`Preview covernote ${order.order_no}`} src={`/notary/orders/${order.id}/covernote/preview`} className="h-[600px] w-full rounded-md border bg-muted" /></div>}
                 </section>
 
@@ -300,10 +285,6 @@ export default function NotaryOrderTransition({
 
 function Info({ label, value }: { label: string; value?: string | null }) {
     return <div><div className="text-sm text-muted-foreground">{label}</div><div className="mt-1 font-medium">{value || '-'}</div></div>;
-}
-
-function dateInput(value?: string | null) {
-    return value?.slice(0, 10) ?? '';
 }
 
 function jobLabel(order: any, jobId: number | string) {
@@ -329,10 +310,11 @@ function statusValue(value?: string | { value?: string } | null) {
 
 function orderStatusLabel(value?: string | { value?: string } | null) {
     const labels: Record<string, string> = {
-        persiapan_pekerjaan: 'Persiapan pekerjaan notaris',
-        menunggu_approval_covernote: 'Menunggu approval biaya & covernote',
-        menunggu_approval_covernote_kepala_cabang: 'Menunggu approval Pimpinan Cabang',
-        perbaikan_covernote: 'Perbaikan biaya & covernote',
+        persiapan_pekerjaan: 'Menunggu covernote awal dari Admin Legal',
+        menunggu_persiapan_biaya: 'Menunggu persiapan biaya notaris',
+        menunggu_approval_covernote: 'Menunggu approval biaya notaris',
+        menunggu_approval_covernote_kepala_cabang: 'Menunggu approval biaya notaris',
+        perbaikan_covernote: 'Perbaikan biaya notaris',
     };
     const key = statusValue(value);
     return labels[key] ?? key.replaceAll('_', ' ');

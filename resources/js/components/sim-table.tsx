@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 type SimTableProps = {
@@ -66,7 +66,8 @@ export function SimTableHeader({ children, className = '' }: { children: ReactNo
 }
 
 export function SimTableSortHeader({ children, active, direction, onClick, className = '' }: { children: ReactNode; active?: boolean; direction?: 'asc' | 'desc'; onClick: () => void; className?: string }) {
-    return <th className={`px-4 py-3 font-medium ${className}`}><button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 text-left transition-colors hover:text-foreground" aria-label={`Urutkan berdasarkan ${String(children)}`}>
-        {children}{active ? direction === 'asc' ? <ArrowUp className="size-4 shrink-0" /> : <ArrowDown className="size-4 shrink-0" /> : <ArrowUpDown className="size-4 shrink-0 opacity-45" />}
+    const label = typeof children === 'string' ? children : 'kolom ini';
+    return <th aria-sort={active ? direction === 'asc' ? 'ascending' : 'descending' : 'none'} className={`px-4 py-3 font-medium ${className}`}><button type="button" onClick={onClick} className="group inline-flex items-center gap-1.5 text-left transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${active ? `Urutan ${direction === 'asc' ? 'menaik' : 'menurun'} berdasarkan` : 'Urutkan berdasarkan'} ${label}`}>
+        {children}{active && (direction === 'asc' ? <ArrowUp className="size-4 shrink-0" aria-hidden="true" /> : <ArrowDown className="size-4 shrink-0" aria-hidden="true" />)}
     </button></th>;
 }

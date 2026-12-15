@@ -16,6 +16,7 @@ use App\Http\Controllers\Simontok\NotaryPortalController;
 use App\Http\Controllers\Simontok\NotificationController;
 use App\Http\Controllers\Simontok\OrderController;
 use App\Http\Controllers\Simontok\OrderDocumentController;
+use App\Http\Controllers\Simontok\OrderProgressIssueController;
 use App\Http\Controllers\Simontok\OrderTrackingController;
 use App\Http\Controllers\Simontok\PaymentRequestController;
 use App\Http\Controllers\Simontok\ReportController;
@@ -62,6 +63,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:documents.validate')->post('orders/{order}/documents/{document}/return-final-revision', [OrderDocumentController::class, 'returnFinalRevision'])->name('orders.documents.return-final-revision');
     Route::middleware('permission:payments.pay')->post('orders/{order}/payment-requests/{paymentRequest}/pay', [PaymentRequestController::class, 'pay'])->name('orders.payment-requests.pay');
     Route::middleware('permission:covernotes.manage')->group(function () {
+        Route::post('orders/{order}/covernote', [CovernoteController::class, 'storeOrder'])->name('orders.covernote.store');
+        Route::post('orders/{order}/covernote-extensions', [CovernoteController::class, 'extend'])->name('orders.covernote-extensions.store');
         Route::post('orders/{order}/covernotes/refresh-risk', [CovernoteController::class, 'refreshRisk'])->name('orders.covernotes.refresh-risk');
     });
     Route::middleware('permission:orders.approve')->post('orders/{order}/approve', [OrderController::class, 'approve'])->name('orders.approve');
@@ -76,6 +79,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('orders/{order}/documents/{document}/download', [OrderDocumentController::class, 'download'])->name('orders.documents.download');
         Route::get('orders/{order}/documents/{document}/preview', [OrderDocumentController::class, 'preview'])->name('orders.documents.preview');
         Route::get('orders/{order}/progress/{progress}/evidence', [NotaryPortalController::class, 'progressEvidence'])->name('orders.progress.evidence');
+        Route::get('orders/{order}/progress-issues/{issue}/evidence', [OrderProgressIssueController::class, 'evidence'])->name('orders.progress-issues.evidence');
         Route::get('orders/{order}/covernote/preview', [CovernoteController::class, 'previewOrder'])->name('orders.covernote.preview');
         Route::get('orders/{order}/covernote-extensions/{extension}/preview', [CovernoteController::class, 'previewExtension'])->name('orders.covernote-extensions.preview');
         Route::get('orders/{order}/payment-requests/{paymentRequest}/payments/{payment}/download', [PaymentRequestController::class, 'downloadProof'])->name('orders.payment-requests.payments.download');
@@ -108,6 +112,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('announcements/{announcement}/read', [AnnouncementController::class, 'markRead'])->name('announcements.read');
     Route::middleware('permission:notary.portal')->group(function () {
         Route::get('notary/orders', [NotaryPortalController::class, 'index'])->name('notary.orders.index');
+        Route::get('notary/work-queue', WorkQueueController::class)->name('notary.work-queue.index');
         Route::get('notary/document-archives', [DocumentArchiveController::class, 'myIndex'])->name('notary.document-archives.index');
         Route::get('notary/document-archives/{version}/preview', [DocumentArchiveController::class, 'preview'])->name('notary.document-archives.preview');
         Route::get('notary/document-archives/{version}/download', [DocumentArchiveController::class, 'download'])->name('notary.document-archives.download');
@@ -122,11 +127,12 @@ Route::middleware(['auth'])->group(function () {
             Route::post('notary/orders/{order}/accept-and-request-documents', [NotaryPortalController::class, 'acceptAndRequestDocuments'])->name('notary.orders.accept-and-request-documents');
             Route::post('notary/orders/{order}/agreement/acknowledge', [NotaryPortalController::class, 'acknowledgeAgreement'])->name('notary.orders.agreement.acknowledge');
             Route::put('notary/orders/{order}/step-fees', [NotaryPortalController::class, 'saveStepFees'])->name('notary.orders.step-fees.update');
-            Route::post('notary/orders/{order}/covernote', [NotaryPortalController::class, 'submitCovernote'])->name('notary.orders.covernote.store');
             Route::post('notary/orders/{order}/transition/submit', [NotaryPortalController::class, 'submitTransition'])->name('notary.orders.transition.submit');
             Route::post('notary/orders/{order}/request-revision', [NotaryPortalController::class, 'requestRevision'])->name('notary.orders.request-revision');
             Route::post('notary/orders/{order}/reject', [NotaryPortalController::class, 'reject'])->name('notary.orders.reject');
             Route::post('notary/orders/{order}/progress', [NotaryPortalController::class, 'storeProgress'])->name('notary.orders.progress.store');
+            Route::post('notary/orders/{order}/progress-issues', [OrderProgressIssueController::class, 'store'])->name('notary.orders.progress-issues.store');
+            Route::post('notary/orders/{order}/progress-issues/{issue}/resolve', [OrderProgressIssueController::class, 'resolve'])->name('notary.orders.progress-issues.resolve');
             Route::post('notary/orders/{order}/documents', [OrderDocumentController::class, 'store'])->name('notary.orders.documents.store');
             Route::post('notary/orders/{order}/documents/submit-final', [OrderDocumentController::class, 'submitFinal'])->name('notary.orders.documents.submit-final');
             Route::post('notary/orders/{order}/covernote-extensions', [CovernoteController::class, 'extend'])->name('notary.orders.covernote-extensions.store');
@@ -134,6 +140,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('notary/orders/{order}/documents/{document}/download', [OrderDocumentController::class, 'download'])->name('notary.orders.documents.download');
         Route::get('notary/orders/{order}/documents/{document}/preview', [OrderDocumentController::class, 'preview'])->name('notary.orders.documents.preview');
         Route::get('notary/orders/{order}/progress/{progress}/evidence', [NotaryPortalController::class, 'progressEvidence'])->name('notary.orders.progress.evidence');
+        Route::get('notary/orders/{order}/progress-issues/{issue}/evidence', [OrderProgressIssueController::class, 'evidence'])->name('notary.orders.progress-issues.evidence');
         Route::get('notary/orders/{order}/payment-requests/{paymentRequest}/payments/{payment}/download', [PaymentRequestController::class, 'downloadProof'])->name('notary.orders.payment-requests.payments.download');
         Route::get('notary/orders/{order}/payment-requests/{paymentRequest}/payments/{payment}/preview', [PaymentRequestController::class, 'previewProof'])->name('notary.orders.payment-requests.payments.preview');
     });
@@ -141,8 +148,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('orders/{order}/covernote/approve', [NotaryPortalController::class, 'approveCovernote'])->name('orders.covernote.approve');
         Route::post('orders/{order}/covernote/revision', [NotaryPortalController::class, 'requestCovernoteRevision'])->name('orders.covernote.revision');
         Route::post('orders/{order}/covernote/escalate', [NotaryPortalController::class, 'escalateCovernote'])->name('orders.covernote.escalate');
-        Route::post('orders/{order}/covernote-extensions/{extension}/approve', [CovernoteController::class, 'approveExtension'])->name('orders.covernote-extensions.approve');
-        Route::post('orders/{order}/covernote-extensions/{extension}/reject', [CovernoteController::class, 'rejectExtension'])->name('orders.covernote-extensions.reject');
     });
     Route::middleware('permission:documents.archive.view')->group(function () {
         Route::get('document-archives', [DocumentArchiveController::class, 'index'])->name('document-archives.index');

@@ -46,7 +46,7 @@ class OrderController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'string', Rule::in(array_map(fn (TrackAStatus $status) => $status->value, TrackAStatus::cases()))],
+            'status' => ['nullable', 'string', Rule::in(array_map(fn (TrackAStatus $status) => $status->value, OrderStages::visibleStatuses()))],
             'risk' => ['nullable', Rule::in(['1'])],
             'sla' => ['nullable', Rule::in(['due_soon', 'overdue'])],
             'payment' => ['nullable', Rule::in(['none', 'requested', 'paid'])],
@@ -55,12 +55,17 @@ class OrderController extends Controller
             'age' => ['nullable', Rule::in(['0-7', '8-14', '15-30', 'gt-30'])],
             'covernote' => ['nullable', Rule::in(['expired', 'due7', 'due14', 'due30'])],
             'doc' => ['nullable', 'string', Rule::in(array_map(fn (TrackBDocStatus $status) => $status->value, TrackBDocStatus::cases()))],
+            'sort' => ['nullable', Rule::in(['order_no', 'customer_name', 'branch', 'status', 'sla', 'documents_count', 'payment_status', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
         $closedStatuses = OrderStages::closedStatuses();
         $branchScopeId = $request->user()->branchScopeId();
 
         $visibleOrders = Order::query()->submitted()->visibleTo($request->user())->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value);
         OrderRisk::refreshMatching(clone $visibleOrders);
+
+        $sort = $filters['sort'] ?? 'created_at';
+        $direction = $filters['direction'] ?? 'desc';
 
         return Inertia::render('simontok/orders/index', [
             'orders' => Order::query()
@@ -82,7 +87,7 @@ class OrderController extends Controller
                             ->orWhere('no_rekening', 'like', "%{$search}%");
                     });
                 })
-                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', OrderStages::equivalentStatuses($status)))
                 ->when($filters['risk'] ?? null, fn ($query) => $query->where('risk_flag', true))
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
                 ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
@@ -102,7 +107,15 @@ class OrderController extends Controller
                 ->when(($filters['covernote'] ?? null) === 'due14', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('covernote_end', [now()->addDays(8), now()->addDays(14)]))->whereNotIn('status', $closedStatuses))
                 ->when(($filters['covernote'] ?? null) === 'due30', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('covernote_end', [now()->addDays(15), now()->addDays(30)]))->whereNotIn('status', $closedStatuses))
                 ->when($filters['doc'] ?? null, fn ($query, string $docStatus) => $query->whereHas('collaterals', fn ($query) => $query->where('doc_status', $docStatus)))
-                ->latest()
+                ->when($sort === 'order_no', fn ($query) => $query->orderBy('order_no', $direction))
+                ->when($sort === 'customer_name', fn ($query) => $query->orderBy('customer_name', $direction))
+                ->when($sort === 'branch', fn ($query) => $query->leftJoin('branches as sort_branch', 'orders.branch_id', '=', 'sort_branch.id')->leftJoin('notaries as sort_notary', 'orders.notary_id', '=', 'sort_notary.id')->select('orders.*')->orderBy('sort_branch.name', $direction)->orderBy('sort_notary.name', $direction))
+                ->when($sort === 'status', fn ($query) => $query->orderByRaw('CASE orders.status '.collect(TrackAStatus::cases())->map(fn (TrackAStatus $status, int $index) => 'WHEN '.DB::getPdo()->quote($status->value).' THEN '.$index)->implode(' ').' ELSE 999 END '.$direction))
+                ->when($sort === 'sla', fn ($query) => $query->orderByRaw('(SELECT MIN(COALESCE(ocj.sla_due_at, oc.sla_due_at)) FROM order_collateral_jobs ocj JOIN order_collaterals oc ON oc.id = ocj.order_collateral_id WHERE oc.order_id = orders.id AND ocj.sla_due_at IS NOT NULL) '.$direction))
+                ->when($sort === 'documents_count', fn ($query) => $query->orderBy('documents_count', $direction))
+                ->when($sort === 'payment_status', fn ($query) => $query->leftJoin('payment_requests as sort_payment', 'orders.id', '=', 'sort_payment.order_id')->select('orders.*')->orderByRaw("CASE sort_payment.status WHEN 'diajukan' THEN 1 WHEN 'diverifikasi_admin' THEN 2 WHEN 'disetujui' THEN 3 WHEN 'dibayar' THEN 4 ELSE 0 END {$direction}"))
+                ->when($sort === 'created_at', fn ($query) => $query->orderBy('orders.created_at', $direction))
+                ->orderBy('orders.id', 'desc')
                 ->paginate(15)
                 ->withQueryString()
                 ->through(function (Order $order): array {
@@ -142,8 +155,10 @@ class OrderController extends Controller
                 'age' => $filters['age'] ?? '',
                 'covernote' => $filters['covernote'] ?? '',
                 'doc' => $filters['doc'] ?? '',
+                'sort' => $sort,
+                'direction' => $direction,
             ],
-            'statuses' => collect(TrackAStatus::cases())->map(fn (TrackAStatus $status) => [
+            'statuses' => collect(OrderStages::visibleStatuses())->map(fn (TrackAStatus $status) => [
                 'value' => $status->value,
                 'label' => $status->label(),
             ]),
@@ -293,11 +308,14 @@ class OrderController extends Controller
             'collaterals.checklists.orderDocument.uploader:id,name',
             'collaterals.documents.uploader:id,name',
             'covernoteExtensions.extender:id,name',
-            'covernoteExtensions.approver:id,name',
             'collaterals.progress.user:id,name',
             'progress.collateral.jobType:id,name',
             'progress.validator:id,name',
             'progress.user:id,name',
+            'progressIssues.collateral.jobType:id,name',
+            'progressIssues.job.jobType:id,name',
+            'progressIssues.creator:id,name',
+            'progressIssues.resolver:id,name',
             'documentRequests.requester:id,name',
             'documentRequests.document:id,original_name,file_size,stored_path',
             'documents:id,order_id,document_checklist_id,document_type,display_name,original_name,file_size,version,order_collateral_id,order_collateral_job_id,uploaded_by,validated_by,validated_at,created_at,mime_type',
@@ -375,12 +393,11 @@ class OrderController extends Controller
                 'total' => (float) ($order->nominal ?? 0) + (float) $order->stepFees->sum('amount'),
             ],
             'canManageCovernote' => $request->user()->hasPermission('covernotes.manage'),
+            'canExtendCovernote' => $request->user()->hasPermission('covernotes.manage') && $order->canUpdateCovernoteVersion(),
             'canApproveCovernote' => $request->user()->hasPermission('covernotes.approve')
                 && ($order->status === TrackAStatus::MenungguApprovalCovernote
                     || ($order->status === TrackAStatus::MenungguApprovalCovernoteKepalaCabang
                         && in_array($request->user()->roleCode(), ['kabid_ops_cabang', 'kadiv_ops_pusat'], true))),
-            'canApproveCovernoteExtension' => $request->user()->hasPermission('covernotes.approve')
-                && $order->covernoteExtensions->contains('status', 'menunggu_approval'),
             'canEscalateCovernote' => in_array($request->user()->roleCode(), ['admin_legal_pusat', 'admin_legal_cabang'], true) && $order->status === TrackAStatus::MenungguApprovalCovernote,
             'documentTypes' => [
                 ['value' => 'dokumen_awal', 'label' => 'Dokumen awal'],
