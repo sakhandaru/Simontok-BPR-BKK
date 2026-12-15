@@ -47,7 +47,7 @@ class OrderController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::in(array_map(fn (TrackAStatus $status) => $status->value, OrderStages::visibleStatuses()))],
-            'risk' => ['nullable', Rule::in(['1'])],
+            'risk' => ['nullable', Rule::in(['1', '0'])],
             'sla' => ['nullable', Rule::in(['due_soon', 'overdue'])],
             'payment' => ['nullable', Rule::in(['none', 'requested', 'paid'])],
             'active' => ['nullable', Rule::in(['1'])],
@@ -88,7 +88,8 @@ class OrderController extends Controller
                     });
                 })
                 ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', OrderStages::equivalentStatuses($status)))
-                ->when($filters['risk'] ?? null, fn ($query) => $query->where('risk_flag', true))
+                ->when(($filters['risk'] ?? null) === '1', fn ($query) => $query->where('risk_flag', true))
+                ->when(($filters['risk'] ?? null) === '0', fn ($query) => $query->where('risk_flag', false))
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
                 ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['payment'] ?? null) === 'none', fn ($query) => $query->doesntHave('paymentRequest'))
@@ -177,7 +178,7 @@ class OrderController extends Controller
                 ->all(),
             'orderSummary' => [
                 'total' => (clone $visibleOrders)->count(),
-                'active' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->count(),
+                'safe' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->count(),
                 'risk' => (clone $visibleOrders)->where('risk_flag', true)->count(),
                 'billing_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
             ],

@@ -49,7 +49,7 @@ export default function OrdersIndex({
     };
     statuses: StatusOption[];
     stages: StatusOption[];
-    orderSummary: { total: number; active: number; risk: number; billing_queue: number };
+    orderSummary: { total: number; safe: number; risk: number; billing_queue: number };
 }) {
     const { auth } = usePage<{ auth: { permissions?: string[] } }>().props;
     const canCreate = auth.permissions?.includes('orders.create') ?? false;
@@ -85,7 +85,7 @@ export default function OrdersIndex({
         ['payment', (value) => `Pembayaran: ${{ none: 'belum ada tagihan', requested: 'menunggu pemeriksaan', paid: 'dibayar' }[value] ?? value}`],
         ['covernote', (value) => `Covernote: ${{ expired: 'kedaluwarsa', due7: '0-7 hari', due14: '8-14 hari', due30: '15-30 hari' }[value] ?? value}`],
         ['doc', (value) => `Dokumen: ${{ menunggu_verifikasi: 'menunggu verifikasi', perlu_perbaikan: 'perlu perbaikan', dokumen_valid: 'dokumen valid', draft_diunggah: 'draft diunggah', final_diunggah: 'final diunggah', final_divalidasi: 'final divalidasi' }[value] ?? value}`],
-        ['risk', () => 'Prioritas: risiko aktif'],
+        ['risk', (value) => value === '1' ? 'Prioritas: risiko aktif' : 'Prioritas: aman'],
         ['active', () => 'Order aktif'],
     ];
     const activeChips = chipLabels
@@ -108,14 +108,14 @@ export default function OrdersIndex({
 
                 <section className="grid grid-cols-4 divide-x rounded-md border bg-card md:hidden" aria-label="Ringkasan order">
                     <SummaryCompact label="Total" value={orderSummary.total} onClick={() => go({}, true)} />
-                    <SummaryCompact label="Aktif" value={orderSummary.active} onClick={() => go({ active: '1' })} />
+                    <SummaryCompact label="Aman" value={orderSummary.safe} onClick={() => go({ active: '1', risk: '0' })} />
                     <SummaryCompact label="Risiko" value={orderSummary.risk} onClick={() => go({ risk: '1' })} />
                     <SummaryCompact label="Tagihan" value={orderSummary.billing_queue} onClick={() => go({ payment: 'requested' })} />
                 </section>
 
                 <section className="hidden grid-cols-2 gap-2 sm:gap-3 md:grid xl:grid-cols-4">
                     <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({}, true)} tone="info" />
-                    <Summary label="Aktif" value={orderSummary.active} note="Masih dalam proses pengerjaan" icon={TimerReset} onClick={() => go({ active: '1' })} tone="success" />
+                    <Summary label="Aman" value={orderSummary.safe} note="Order aktif tanpa risiko" icon={TimerReset} onClick={() => go({ active: '1', risk: '0' })} tone="success" />
                     <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} help="Order dihitung berisiko jika covernote sudah kedaluwarsa atau pekerjaan aktif melewati SLA." onClick={() => go({ risk: '1' })} tone="danger" />
                     <Summary label="Tagihan menunggu pemeriksaan" value={orderSummary.billing_queue} note="Menunggu persetujuan dan pencatatan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
                 </section>
@@ -141,7 +141,7 @@ export default function OrdersIndex({
                         { value: 'final_diunggah', label: 'Final diunggah' },
                         { value: 'final_divalidasi', label: 'Final divalidasi' },
                     ]} placeholder="Semua dokumen" /></div>
-                    <div className="grid gap-2"><label className="text-sm font-medium">Prioritas</label><SimSelect ariaLabel="Prioritas" value={data.risk} onChange={(value) => setData('risk', value)} options={[{ value: '1', label: 'Risiko aktif' }]} placeholder="Semua order" /></div>
+                    <div className="grid gap-2"><label className="text-sm font-medium">Prioritas</label><SimSelect ariaLabel="Prioritas" value={data.risk} onChange={(value) => setData('risk', value)} options={[{ value: '1', label: 'Risiko aktif' }, { value: '0', label: 'Aman' }]} placeholder="Semua order" /></div>
                 </SimFilterBar>
 
                 <section className="sim-panel border-0 bg-transparent p-0 shadow-none md:border md:bg-card md:p-0 md:shadow-none">
