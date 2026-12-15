@@ -169,7 +169,7 @@ export default function OrdersIndex({
                                         <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
                                         <td className="px-4 py-3">
                                             <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
-                                            {order.risk_flag && <div className="mt-2"><SimStatusBadge label="Risiko" tone="danger" /></div>}
+                                            {hasRiskIndicator(order) && <div className="mt-2"><SimStatusBadge label="Risiko" tone="danger" /></div>}
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="font-medium">{order.customer_name}</div>
@@ -216,14 +216,14 @@ export default function OrdersIndex({
                         {orders.data.length === 0 ? (
                             <SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} />
                         ) : sortedOrders.map((order) => (
-                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}. ${priorityLabel(order)}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priorityBorder(order)} ${order.risk_flag ? 'border-red-500/50' : 'border-border'}`}>
+                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}. ${priorityLabel(order)}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priorityBorder(order)} ${hasRiskIndicator(order) ? 'border-red-500/50' : 'border-border'}`}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="font-medium">{order.order_no}</div>
                                         <div className="mt-0.5 truncate text-sm text-muted-foreground">{order.customer_name}</div>
                                         <div className="text-xs text-muted-foreground">{order.no_rekening}</div>
                                     </div>
-                                    {order.risk_flag && <SimStatusBadge label="Risiko" tone="danger" />}
+                                    {hasRiskIndicator(order) && <SimStatusBadge label="Risiko" tone="danger" />}
                                 </div>
                                 <div className="grid grid-cols-2 gap-3 border-y py-2.5">
                                     <div className="min-w-0">
@@ -302,17 +302,22 @@ function CovernoteInfo({ dueAt, state }: { dueAt: string | null; state: OrderIte
 }
 
 function priorityBorder(order: OrderItem): string {
-    if (order.risk_flag || order.sla_state === 'overdue') return 'border-l-red-500/80';
+    if (hasRiskIndicator(order)) return 'border-l-red-500/80';
     if (order.sla_state === 'due_soon') return 'border-l-amber-500/80';
     if (order.sla_state === 'none') return 'border-l-muted-foreground/40';
     return 'border-l-emerald-500/70';
 }
 
 function priorityLabel(order: OrderItem): string {
+    if (order.covernote_state === 'overdue') return 'Risiko: covernote kedaluwarsa';
     if (order.risk_flag || order.sla_state === 'overdue') return 'Risiko atau SLA terlambat';
     if (order.sla_state === 'due_soon') return 'SLA mendekati batas';
     if (order.sla_state === 'none') return 'Belum dijadwalkan';
     return 'Lancar';
+}
+
+function hasRiskIndicator(order: OrderItem): boolean {
+    return order.risk_flag || order.sla_state === 'overdue' || order.covernote_state === 'overdue';
 }
 
 OrdersIndex.layout = {
