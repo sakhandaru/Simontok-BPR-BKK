@@ -18,6 +18,8 @@ type OrderItem = OrderListItem & {
     risk_flag: boolean;
     sla_due_at: string | null;
     sla_state: 'overdue' | 'due_soon' | 'on_track' | 'none';
+    covernote_due_at: string | null;
+    covernote_state: 'overdue' | 'due_soon' | 'on_track' | 'none';
     payment_status: string;
     collaterals_count: number;
     documents_count: number;
@@ -155,12 +157,13 @@ export default function OrdersIndex({
                                     <SimTableSortHeader active={sort.key === 'notary'} direction={sort.direction as any} onClick={() => changeSort('notary')}>Notaris</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'status'} direction={sort.direction as any} onClick={() => changeSort('status')}>Posisi / status</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'sla'} direction={sort.direction as any} onClick={() => changeSort('sla')}>SLA</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'covernote_end'} direction={sort.direction as any} onClick={() => changeSort('covernote_end')}>Tenggat covernote</SimTableSortHeader>
                                     <th className="px-4 py-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {orders.data.length === 0 ? (
-                                    <tr><td colSpan={8}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
+                                    <tr><td colSpan={9}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
                                     <tr key={order.id} aria-label={priorityLabel(order)} className={`border-t border-l-2 align-top ${priorityBorder(order)}`}>
                                         <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
@@ -178,6 +181,7 @@ export default function OrdersIndex({
                                             <div className="inline-block rounded-md px-2 py-1"><SimJourneyNodes status={order.status} /></div>
                                         </td>
                                         <td className="px-4 py-3"><SlaInfo dueAt={order.sla_due_at} state={order.sla_state} /></td>
+                                        <td className="px-4 py-3"><CovernoteInfo dueAt={order.covernote_due_at} state={order.covernote_state} /></td>
                                         <td className="px-4 py-3 text-right">
                                             <Button variant="ghost" size="sm" asChild><Link href={`/orders/${order.id}`}>Buka <ArrowRight className="size-4" /></Link></Button>
                                         </td>
@@ -205,6 +209,8 @@ export default function OrdersIndex({
                                 <option value="customer_name:asc">Nasabah A–Z</option>
                                 <option value="branch:asc">Cabang A–Z</option>
                                 <option value="notary:asc">Notaris A–Z</option>
+                                <option value="covernote_end:asc">Covernote paling dekat</option>
+                                <option value="covernote_end:desc">Covernote paling lama</option>
                             </select>
                         </label>
                         {orders.data.length === 0 ? (
@@ -229,6 +235,7 @@ export default function OrdersIndex({
                                         <SlaInfo dueAt={order.sla_due_at} state={order.sla_state} />
                                     </div>
                                 </div>
+                                <div><div className="mb-0.5 text-[11px] text-muted-foreground">Tenggat covernote</div><CovernoteInfo dueAt={order.covernote_due_at} state={order.covernote_state} /></div>
                                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                                     <div className="min-w-0"><div className="text-[11px] text-muted-foreground">Cabang / notaris</div><div className="truncate">{order.branch ?? '-'}</div><div className="truncate text-xs text-muted-foreground">{order.notary ?? '-'}</div></div>
                                     <div className="min-w-0 text-right"><div className="text-[11px] text-muted-foreground">Pembayaran</div><div className="mt-0.5"><SimStatusBadge className="ml-auto" label={order.payment_status} tone={toneForStatus(order.payment_status)} /></div></div>
@@ -284,6 +291,13 @@ function SlaInfo({ dueAt, state }: { dueAt: string | null; state: OrderItem['sla
     const label = state === 'overdue' ? 'Terlambat' : state === 'due_soon' ? 'Mendekati' : 'Sesuai target';
     const tone = state === 'overdue' ? 'font-medium text-destructive' : state === 'due_soon' ? 'font-medium text-amber-700 dark:text-amber-300' : 'font-medium';
 
+    return <div className="text-sm"><span className={tone}>{label}</span><span className="ml-1 text-muted-foreground">· {dueAt}</span></div>;
+}
+
+function CovernoteInfo({ dueAt, state }: { dueAt: string | null; state: OrderItem['covernote_state'] }) {
+    if (!dueAt) return <div className="text-sm text-muted-foreground">Belum tersedia</div>;
+    const label = state === 'overdue' ? 'Kedaluwarsa' : state === 'due_soon' ? 'Mendekati' : 'Aktif';
+    const tone = state === 'overdue' ? 'font-medium text-destructive' : state === 'due_soon' ? 'font-medium text-amber-700 dark:text-amber-300' : 'font-medium';
     return <div className="text-sm"><span className={tone}>{label}</span><span className="ml-1 text-muted-foreground">· {dueAt}</span></div>;
 }
 

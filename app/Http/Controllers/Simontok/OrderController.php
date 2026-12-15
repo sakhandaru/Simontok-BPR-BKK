@@ -55,7 +55,7 @@ class OrderController extends Controller
             'age' => ['nullable', Rule::in(['0-7', '8-14', '15-30', 'gt-30'])],
             'covernote' => ['nullable', Rule::in(['expired', 'due7', 'due14', 'due30'])],
             'doc' => ['nullable', 'string', Rule::in(array_map(fn (TrackBDocStatus $status) => $status->value, TrackBDocStatus::cases()))],
-            'sort' => ['nullable', Rule::in(['order_no', 'customer_name', 'branch', 'notary', 'status', 'sla', 'documents_count', 'payment_status', 'created_at'])],
+            'sort' => ['nullable', Rule::in(['order_no', 'customer_name', 'branch', 'notary', 'status', 'sla', 'covernote_end', 'documents_count', 'payment_status', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
         $closedStatuses = OrderStages::closedStatuses();
@@ -113,6 +113,7 @@ class OrderController extends Controller
                 ->when($sort === 'notary', fn ($query) => $query->leftJoin('notaries as sort_notary', 'orders.notary_id', '=', 'sort_notary.id')->select('orders.*')->orderBy('sort_notary.name', $direction))
                 ->when($sort === 'status', fn ($query) => $query->orderByRaw('CASE orders.status '.collect(TrackAStatus::cases())->map(fn (TrackAStatus $status, int $index) => 'WHEN '.DB::getPdo()->quote($status->value).' THEN '.$index)->implode(' ').' ELSE 999 END '.$direction))
                 ->when($sort === 'sla', fn ($query) => $query->orderByRaw('(SELECT MIN(COALESCE(ocj.sla_due_at, oc.sla_due_at)) FROM order_collateral_jobs ocj JOIN order_collaterals oc ON oc.id = ocj.order_collateral_id WHERE oc.order_id = orders.id AND ocj.sla_due_at IS NOT NULL) '.$direction))
+                ->when($sort === 'covernote_end', fn ($query) => $query->orderBy('orders.covernote_end', $direction))
                 ->when($sort === 'documents_count', fn ($query) => $query->orderBy('documents_count', $direction))
                 ->when($sort === 'payment_status', fn ($query) => $query->leftJoin('payment_requests as sort_payment', 'orders.id', '=', 'sort_payment.order_id')->select('orders.*')->orderByRaw("CASE sort_payment.status WHEN 'diajukan' THEN 1 WHEN 'diverifikasi_admin' THEN 2 WHEN 'disetujui' THEN 3 WHEN 'dibayar' THEN 4 ELSE 0 END {$direction}"))
                 ->when($sort === 'created_at', fn ($query) => $query->orderBy('orders.created_at', $direction))
@@ -138,6 +139,13 @@ class OrderController extends Controller
                             ! $activeSlaDueAt => 'none',
                             $activeSlaDueAt->lt(now()) => 'overdue',
                             $activeSlaDueAt->lte(now()->addDays(7)) => 'due_soon',
+                            default => 'on_track',
+                        },
+                        'covernote_due_at' => $order->covernote_end?->format('d M Y'),
+                        'covernote_state' => match (true) {
+                            ! $order->covernote_end => 'none',
+                            $order->covernote_end->lt(today()) => 'overdue',
+                            $order->covernote_end->lte(today()->addDays(7)) => 'due_soon',
                             default => 'on_track',
                         },
                         'payment_status' => $order->paymentRequest?->status?->label() ?? 'Belum ada tagihan',
