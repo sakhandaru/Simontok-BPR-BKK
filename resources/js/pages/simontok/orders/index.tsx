@@ -150,17 +150,16 @@ export default function OrdersIndex({
                                     <SimTableSortHeader active={sort.key === 'created_at'} direction={sort.direction as any} onClick={() => changeSort('created_at')}>Tanggal</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'order_no'} direction={sort.direction as any} onClick={() => changeSort('order_no')}>Order</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'customer_name'} direction={sort.direction as any} onClick={() => changeSort('customer_name')}>Nasabah</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'branch'} direction={sort.direction as any} onClick={() => changeSort('branch')}>Cabang / Notaris</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'branch'} direction={sort.direction as any} onClick={() => changeSort('branch')}>Cabang</SimTableSortHeader>
+                                    <SimTableSortHeader active={sort.key === 'notary'} direction={sort.direction as any} onClick={() => changeSort('notary')}>Notaris</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'status'} direction={sort.direction as any} onClick={() => changeSort('status')}>Posisi / status</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'sla'} direction={sort.direction as any} onClick={() => changeSort('sla')}>SLA</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'documents_count'} direction={sort.direction as any} onClick={() => changeSort('documents_count')}>Dokumen</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'payment_status'} direction={sort.direction as any} onClick={() => changeSort('payment_status')}>Pembayaran</SimTableSortHeader>
                                     <th className="px-4 py-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {orders.data.length === 0 ? (
-                                    <tr><td colSpan={9}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
+                                    <tr><td colSpan={8}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
                                     <tr key={order.id} className={`border-t border-l-2 align-top ${order.risk_flag ? 'border-l-red-500/80' : toneBorder(order.status)}`}>
                                         <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
@@ -172,18 +171,12 @@ export default function OrdersIndex({
                                             <div className="font-medium">{order.customer_name}</div>
                                             <div className="text-muted-foreground">{order.no_rekening}</div>
                                         </td>
-                                        <td className="px-4 py-3">
-                                            <div>{order.branch ?? '-'}</div>
-                                            <div className="text-muted-foreground">{order.notary ?? '-'}</div>
-                                        </td>
+                                        <td className="px-4 py-3">{order.branch ?? '-'}</td>
+                                        <td className="px-4 py-3">{order.notary ?? '-'}</td>
                                         <td className="px-4 py-3">
                                             <div className="inline-block rounded-md px-2 py-1"><SimJourneyNodes status={order.status} /></div>
                                         </td>
                                         <td className="px-4 py-3"><SlaInfo dueAt={order.sla_due_at} state={order.sla_state} /></td>
-                                        <td className="px-4 py-3">
-                                            <div>{order.documents_count} file / {order.collaterals_count} agunan</div>
-                                        </td>
-                                        <td className="px-4 py-3"><SimStatusBadge label={order.payment_status} tone={toneForStatus(order.payment_status)} /></td>
                                         <td className="px-4 py-3 text-right">
                                             <Button variant="ghost" size="sm" asChild><Link href={`/orders/${order.id}`}>Buka <ArrowRight className="size-4" /></Link></Button>
                                         </td>
@@ -209,6 +202,8 @@ export default function OrdersIndex({
                                 <option value="created_at:asc">Tanggal terlama</option>
                                 <option value="order_no:asc">Nomor order A–Z</option>
                                 <option value="customer_name:asc">Nasabah A–Z</option>
+                                <option value="branch:asc">Cabang A–Z</option>
+                                <option value="notary:asc">Notaris A–Z</option>
                             </select>
                         </label>
                         {orders.data.length === 0 ? (

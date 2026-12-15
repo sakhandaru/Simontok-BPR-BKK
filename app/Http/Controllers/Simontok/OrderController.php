@@ -55,7 +55,7 @@ class OrderController extends Controller
             'age' => ['nullable', Rule::in(['0-7', '8-14', '15-30', 'gt-30'])],
             'covernote' => ['nullable', Rule::in(['expired', 'due7', 'due14', 'due30'])],
             'doc' => ['nullable', 'string', Rule::in(array_map(fn (TrackBDocStatus $status) => $status->value, TrackBDocStatus::cases()))],
-            'sort' => ['nullable', Rule::in(['order_no', 'customer_name', 'branch', 'status', 'sla', 'documents_count', 'payment_status', 'created_at'])],
+            'sort' => ['nullable', Rule::in(['order_no', 'customer_name', 'branch', 'notary', 'status', 'sla', 'documents_count', 'payment_status', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
         $closedStatuses = OrderStages::closedStatuses();
@@ -109,7 +109,8 @@ class OrderController extends Controller
                 ->when($filters['doc'] ?? null, fn ($query, string $docStatus) => $query->whereHas('collaterals', fn ($query) => $query->where('doc_status', $docStatus)))
                 ->when($sort === 'order_no', fn ($query) => $query->orderBy('order_no', $direction))
                 ->when($sort === 'customer_name', fn ($query) => $query->orderBy('customer_name', $direction))
-                ->when($sort === 'branch', fn ($query) => $query->leftJoin('branches as sort_branch', 'orders.branch_id', '=', 'sort_branch.id')->leftJoin('notaries as sort_notary', 'orders.notary_id', '=', 'sort_notary.id')->select('orders.*')->orderBy('sort_branch.name', $direction)->orderBy('sort_notary.name', $direction))
+                ->when($sort === 'branch', fn ($query) => $query->leftJoin('branches as sort_branch', 'orders.branch_id', '=', 'sort_branch.id')->select('orders.*')->orderBy('sort_branch.name', $direction))
+                ->when($sort === 'notary', fn ($query) => $query->leftJoin('notaries as sort_notary', 'orders.notary_id', '=', 'sort_notary.id')->select('orders.*')->orderBy('sort_notary.name', $direction))
                 ->when($sort === 'status', fn ($query) => $query->orderByRaw('CASE orders.status '.collect(TrackAStatus::cases())->map(fn (TrackAStatus $status, int $index) => 'WHEN '.DB::getPdo()->quote($status->value).' THEN '.$index)->implode(' ').' ELSE 999 END '.$direction))
                 ->when($sort === 'sla', fn ($query) => $query->orderByRaw('(SELECT MIN(COALESCE(ocj.sla_due_at, oc.sla_due_at)) FROM order_collateral_jobs ocj JOIN order_collaterals oc ON oc.id = ocj.order_collateral_id WHERE oc.order_id = orders.id AND ocj.sla_due_at IS NOT NULL) '.$direction))
                 ->when($sort === 'documents_count', fn ($query) => $query->orderBy('documents_count', $direction))
