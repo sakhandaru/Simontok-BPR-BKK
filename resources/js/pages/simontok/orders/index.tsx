@@ -147,6 +147,7 @@ export default function OrdersIndex({
                         <table className="sim-table min-w-[1240px]">
                             <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                                 <tr>
+                                    <SimTableSortHeader active={sort.key === 'created_at'} direction={sort.direction as any} onClick={() => changeSort('created_at')}>Tanggal</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'order_no'} direction={sort.direction as any} onClick={() => changeSort('order_no')}>Order</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'customer_name'} direction={sort.direction as any} onClick={() => changeSort('customer_name')}>Nasabah</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'branch'} direction={sort.direction as any} onClick={() => changeSort('branch')}>Cabang / Notaris</SimTableSortHeader>
@@ -154,7 +155,6 @@ export default function OrdersIndex({
                                     <SimTableSortHeader active={sort.key === 'sla'} direction={sort.direction as any} onClick={() => changeSort('sla')}>SLA</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'documents_count'} direction={sort.direction as any} onClick={() => changeSort('documents_count')}>Dokumen</SimTableSortHeader>
                                     <SimTableSortHeader active={sort.key === 'payment_status'} direction={sort.direction as any} onClick={() => changeSort('payment_status')}>Pembayaran</SimTableSortHeader>
-                                    <SimTableSortHeader active={sort.key === 'created_at'} direction={sort.direction as any} onClick={() => changeSort('created_at')}>Tanggal</SimTableSortHeader>
                                     <th className="px-4 py-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
@@ -163,6 +163,7 @@ export default function OrdersIndex({
                                     <tr><td colSpan={9}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
                                     <tr key={order.id} className={`border-t border-l-2 align-top ${order.risk_flag ? 'border-l-red-500/80' : toneBorder(order.status)}`}>
+                                        <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
                                         <td className="px-4 py-3">
                                             <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
                                             {order.risk_flag && <div className="mt-2"><SimStatusBadge label="Risiko" tone="danger" /></div>}
@@ -183,7 +184,6 @@ export default function OrdersIndex({
                                             <div>{order.documents_count} file / {order.collaterals_count} agunan</div>
                                         </td>
                                         <td className="px-4 py-3"><SimStatusBadge label={order.payment_status} tone={toneForStatus(order.payment_status)} /></td>
-                                        <td className="px-4 py-3">{order.created_at}</td>
                                         <td className="px-4 py-3 text-right">
                                             <Button variant="ghost" size="sm" asChild><Link href={`/orders/${order.id}`}>Buka <ArrowRight className="size-4" /></Link></Button>
                                         </td>
