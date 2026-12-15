@@ -267,7 +267,7 @@ export default function ReportsIndex({
                 {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
-                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Perbandingan jumlah dan penyelesaian order per cabang." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Perbandingan jumlah dan penyelesaian order per cabang." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchScale={branchDirectory} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
@@ -973,21 +973,28 @@ function ReportTab({
 
 function DistributionTable({
     rows,
+    branchScale,
     firstLabel,
     firstValue,
     action,
 }: {
     rows: PaginatedRows<any>;
+    branchScale?: { total_orders: number; active_orders: number; completed_orders: number; risk_orders: number }[];
     firstLabel: string;
     firstValue: (row: any) => string;
     action?: (row: any) => ReactNode;
 }) {
+    const maxTotal = Math.max(0, ...(branchScale ?? []).map((branch) => branch.total_orders));
+    const maxActive = Math.max(0, ...(branchScale ?? []).map((branch) => branch.active_orders));
+    const maxCompleted = Math.max(0, ...(branchScale ?? []).map((branch) => branch.completed_orders));
+    const maxRisk = Math.max(0, ...(branchScale ?? []).map((branch) => branch.risk_orders));
+
     if (rows.data.length === 0)
         return <EmptyReport message="Belum ada data pada cakupan ini." />;
     return (
         <>
             <div className="hidden max-h-[26rem] overflow-auto md:block">
-                <table className="sim-table min-w-[520px]">
+                <table className={`sim-table ${branchScale ? 'min-w-[760px]' : 'min-w-[520px]'}`}>
                     <thead className="bg-muted/20 text-left text-xs text-muted-foreground">
                         <tr>
                             <th>{firstLabel}</th>
@@ -1006,21 +1013,21 @@ function DistributionTable({
                                     {firstValue(row)}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {row.total_orders}
+                                    {branchScale ? <MiniMetricBar value={row.total_orders} max={maxTotal} /> : row.total_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {row.active_orders ?? '-'}
+                                    {branchScale ? <MiniMetricBar value={row.active_orders ?? 0} max={maxActive} /> : row.active_orders ?? '-'}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {row.completed_orders}
+                                    {branchScale ? <MiniMetricBar value={row.completed_orders} max={maxCompleted} tone="success" /> : row.completed_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {row.completion_rate ?? 0}%
+                                    {branchScale ? <MiniMetricBar value={row.completion_rate ?? 0} max={100} tone="success" suffix="%" /> : `${row.completion_rate ?? 0}%`}
                                 </td>
                                 <td
                                     className={`text-right tabular-nums ${row.risk_orders > 0 ? 'font-semibold text-[var(--status-danger)]' : 'text-muted-foreground'}`}
                                 >
-                                    {row.risk_orders}
+                                    {branchScale ? <MiniMetricBar value={row.risk_orders} max={maxRisk} tone="danger" /> : row.risk_orders}
                                 </td>
                                 {action && <td className="text-right">{action(row)}</td>}
                             </tr>
@@ -1065,6 +1072,22 @@ function DistributionTable({
             <SimPagination links={rows.links} />
         </>
     );
+}
+
+function MiniMetricBar({ value, max, tone = 'info', suffix = '' }: { value: number; max: number; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
+    const width = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+    const fillTone = tone === 'success'
+        ? 'bg-[var(--track-success)]'
+        : tone === 'danger'
+          ? 'bg-[var(--status-danger)]'
+          : 'bg-[var(--status-info)]';
+
+    return <div className="ml-auto w-14">
+        <div>{value}{suffix}</div>
+        <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className={`h-full rounded-full ${fillTone}`} style={{ width: `${width}%` }} />
+        </div>
+    </div>;
 }
 
 function ReportMetric({
