@@ -54,6 +54,7 @@ export default function ReportsIndex({
     filters,
     initialTab,
     branchLocked,
+    globalScope,
     branches,
     notaries,
     summary,
@@ -71,6 +72,7 @@ export default function ReportsIndex({
 }: {
     initialTab: 'summary' | 'orders' | 'debtors' | 'branches' | 'notaries';
     branchLocked: boolean;
+    globalScope: boolean;
     filters: {
         branch_id: string;
         notary_id: string;
@@ -163,7 +165,7 @@ export default function ReportsIndex({
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        router.get('/reports', data, { preserveState: true, replace: true });
+        router.get('/reports', { ...data, ...(globalScope ? { scope: 'global' } : {}) }, { preserveState: true, replace: true });
     };
     const exportUrl = (type: ExportType) => {
         const params = new URLSearchParams({ type });
@@ -175,7 +177,7 @@ export default function ReportsIndex({
     };
     const exportAction = <ExportReportMenu onSelect={setPreviewType} />;
 
-    if (!filters.branch_id) {
+    if (!filters.branch_id && !globalScope) {
         return (
             <>
                 <Head title="Laporan" />
@@ -198,8 +200,8 @@ export default function ReportsIndex({
             <Head title="Laporan" />
             <div className="sim-workspace">
                 <SimPageHeader
-                    title={filters.branch_id ? `Laporan Cabang ${branchName}` : 'Laporan operasional'}
-                    description={filters.branch_id ? undefined : 'Pilih cabang untuk melihat laporan yang lebih terarah.'}
+                    title={filters.branch_id ? `Laporan Cabang ${branchName}` : 'Laporan semua cabang'}
+                    description={filters.branch_id ? undefined : 'Ringkasan gabungan seluruh cabang.'}
                 />
 
                 <Dialog open={previewType !== null} onOpenChange={(open) => !open && setPreviewType(null)}>
@@ -229,7 +231,7 @@ export default function ReportsIndex({
                         <ReportField label="Sampai"><Input aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => setData('date_to', event.target.value)} /></ReportField>
                         <div className="flex gap-2 md:col-span-2 xl:col-span-1">
                             <Button type="submit"><Filter className="size-4" />Terapkan</Button>
-                            <Button type="button" variant="outline" onClick={() => router.get('/reports')}><RotateCcw className="size-4" />Reset</Button>
+                            <Button type="button" variant="outline" onClick={() => router.get('/reports', globalScope ? { scope: 'global' } : {})}><RotateCcw className="size-4" />Reset</Button>
                         </div>
                     </div>
                 </form>

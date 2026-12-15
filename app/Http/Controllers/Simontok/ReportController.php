@@ -193,6 +193,9 @@ class ReportController extends Controller
             ->values();
 
         return Inertia::render('simontok/reports/index', [
+            'globalScope' => $branchScopeId === null
+                && $request->query('scope') === 'global'
+                && !($filters['branch_id'] ?? null),
             'directoryMode' => $request->missing('scope') && !($filters['branch_id'] ?? null),
             'initialTab' => match ($request->string('view')->value()) {
                 'orders' => 'orders',
