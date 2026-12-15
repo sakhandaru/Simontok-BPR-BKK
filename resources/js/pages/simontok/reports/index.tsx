@@ -12,12 +12,11 @@ import {
     Printer,
     FileCheck2,
     FileText,
-    Filter,
     RotateCcw,
     TimerReset,
     Users,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -182,6 +181,10 @@ export default function ReportsIndex({
     const { data, setData } = useForm(filters);
     const [activeTab, setActiveTab] = useState<'summary' | 'orders' | 'debtors' | 'branches' | 'notaries' | 'actions' | 'progress' | 'performance'>(initialTab === 'branches' && !globalScope ? 'summary' : initialTab);
     const [previewType, setPreviewType] = useState<ExportType | null>(null);
+    const [filtering, setFiltering] = useState(false);
+    const [dateRangeInvalid, setDateRangeInvalid] = useState(false);
+    const filterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const filterRequestId = useRef(0);
     const selectedBranch = branches.find((branch) => String(branch.id) === filters.branch_id);
     const branchName = selectedBranch?.name?.replace(/^Kc\.\s*/i, '') ?? 'cabang ini';
     const scopeLabel = branchLocked
@@ -190,10 +193,40 @@ export default function ReportsIndex({
           ? `Cabang ${branchName}`
           : 'Seluruh cabang';
 
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        router.get('/reports', { ...data, ...(globalScope ? { scope: 'global' } : {}) }, { preserveState: true, replace: true });
+    const applyReportFilters = (nextData: typeof data) => {
+        if (filterTimer.current) clearTimeout(filterTimer.current);
+        filterTimer.current = null;
+        if (nextData.date_from && nextData.date_to && nextData.date_from > nextData.date_to) {
+            setDateRangeInvalid(true);
+            setFiltering(false);
+            return;
+        }
+        setDateRangeInvalid(false);
+        setFiltering(true);
+        const requestId = ++filterRequestId.current;
+        router.get('/reports', { ...nextData, view: activeTab, ...(globalScope ? { scope: 'global' } : {}) }, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onFinish: () => {
+                if (requestId === filterRequestId.current) setFiltering(false);
+            },
+        });
     };
+    const scheduleDateFilter = (nextData: typeof data) => {
+        if (filterTimer.current) clearTimeout(filterTimer.current);
+        if (nextData.date_from && nextData.date_to && nextData.date_from > nextData.date_to) {
+            setDateRangeInvalid(true);
+            setFiltering(false);
+            return;
+        }
+        setDateRangeInvalid(false);
+        setFiltering(true);
+        filterTimer.current = setTimeout(() => applyReportFilters(nextData), 350);
+    };
+    useEffect(() => () => {
+        if (filterTimer.current) clearTimeout(filterTimer.current);
+    }, []);
     const exportUrl = (type: ExportType) => {
         const params = new URLSearchParams({ type });
         if (data.branch_id) params.set('branch_id', data.branch_id);
@@ -245,20 +278,21 @@ export default function ReportsIndex({
                     </DialogContent>
                 </Dialog>
 
-                <form onSubmit={submit} aria-label="Filter laporan" className="mb-4 rounded-md border border-border bg-card">
+                <form onSubmit={(event) => { event.preventDefault(); applyReportFilters(data); }} aria-label="Filter laporan" className="mb-4 rounded-md border border-border bg-card">
                     <div className={`grid gap-2.5 p-2.5 md:grid-cols-2 md:p-3 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_0.8fr_0.8fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_0.8fr_0.8fr_auto]'} lg:items-end`}>
                         {!filters.branch_id && <ReportField label="Cabang">
-                            <SimSelect className="!h-9" value={data.branch_id} onChange={(value) => setData('branch_id', value)} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
+                            <SimSelect className="!h-9" value={data.branch_id} onChange={(value) => { const nextData = { ...data, branch_id: value }; setData('branch_id', value); applyReportFilters(nextData); }} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
                         </ReportField>}
                         <ReportField label="Notaris">
-                            <SimSelect className="!h-9" value={data.notary_id} onChange={(value) => setData('notary_id', value)} options={notaries.map((notary) => ({ value: String(notary.id), label: notary.name }))} placeholder="Semua notaris" />
+                            <SimSelect className="!h-9" value={data.notary_id} onChange={(value) => { const nextData = { ...data, notary_id: value }; setData('notary_id', value); applyReportFilters(nextData); }} options={notaries.map((notary) => ({ value: String(notary.id), label: notary.name }))} placeholder="Semua notaris" />
                         </ReportField>
-                        <ReportField label="Mulai"><Input className="h-9" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => setData('date_from', event.target.value)} /></ReportField>
-                        <ReportField label="Sampai"><Input className="h-9" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => setData('date_to', event.target.value)} /></ReportField>
+                        <ReportField label="Mulai"><Input className="h-9" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => { const nextData = { ...data, date_from: event.target.value }; setData('date_from', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
+                        <ReportField label="Sampai"><Input className="h-9" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => { const nextData = { ...data, date_to: event.target.value }; setData('date_to', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
                         <div className="flex gap-2 md:col-span-2 lg:col-span-1">
-                            <Button type="submit" size="sm"><Filter className="size-3.5" />Terapkan</Button>
-                            <Button type="button" size="sm" variant="outline" onClick={() => router.get('/reports', globalScope ? { scope: 'global' } : {})}><RotateCcw className="size-3.5" />Reset</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => { if (filterTimer.current) clearTimeout(filterTimer.current); setData({ branch_id: '', notary_id: '', date_from: '', date_to: '' }); applyReportFilters({ branch_id: '', notary_id: '', date_from: '', date_to: '' }); }}><RotateCcw className="size-3.5" />Reset</Button>
+                            {filtering && <span role="status" className="self-center whitespace-nowrap text-xs text-muted-foreground">Memperbarui...</span>}
                         </div>
+                        {dateRangeInvalid && <p role="alert" className="text-xs text-[var(--status-danger)] md:col-span-2 lg:col-span-full">Tanggal mulai harus sebelum atau sama dengan tanggal akhir.</p>}
                     </div>
                 </form>
 
