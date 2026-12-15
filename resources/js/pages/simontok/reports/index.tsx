@@ -162,7 +162,7 @@ export default function ReportsIndex({
     reportDebtors: ReportDebtor[];
 }) {
     const { data, setData } = useForm(filters);
-    const [activeTab, setActiveTab] = useState<'summary' | 'orders' | 'debtors' | 'branches' | 'notaries' | 'actions' | 'progress' | 'performance'>(initialTab);
+    const [activeTab, setActiveTab] = useState<'summary' | 'orders' | 'debtors' | 'branches' | 'notaries' | 'actions' | 'progress' | 'performance'>(initialTab === 'branches' && !globalScope ? 'summary' : initialTab);
     const [previewType, setPreviewType] = useState<ExportType | null>(null);
     const selectedBranch = branches.find((branch) => String(branch.id) === filters.branch_id);
     const branchName = selectedBranch?.name?.replace(/^Kc\.\s*/i, '') ?? 'cabang ini';
@@ -256,11 +256,11 @@ export default function ReportsIndex({
                     {branchDirectory.length === 0 ? <EmptyReport message="Belum ada data cabang pada filter ini." /> : <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:p-5">{branchDirectory.map((branch) => <BranchFolderCard key={branch.branch_id} branch={branch} filters={filters} />)}</div>}
                 </section>}
 
-                <nav aria-label="Bagian laporan" className="mb-5 grid grid-cols-2 border-b border-border sm:grid-cols-5">
+                <nav aria-label="Bagian laporan" className={`mb-5 grid grid-cols-2 border-b border-border ${globalScope ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
                     <ReportTab active={activeTab === 'summary'} onClick={() => setActiveTab('summary')}>Ringkasan</ReportTab>
                     <ReportTab active={activeTab === 'orders'} onClick={() => setActiveTab('orders')}>Order</ReportTab>
                     <ReportTab active={activeTab === 'debtors'} onClick={() => setActiveTab('debtors')}>Debitur</ReportTab>
-                    <ReportTab active={activeTab === 'branches'} onClick={() => setActiveTab('branches')}>Cabang</ReportTab>
+                    {globalScope && <ReportTab active={activeTab === 'branches'} onClick={() => setActiveTab('branches')}>Cabang</ReportTab>}
                     <ReportTab active={activeTab === 'notaries'} onClick={() => setActiveTab('notaries')}>Notaris</ReportTab>
                 </nav>
 
