@@ -133,7 +133,7 @@ class OrderController extends Controller
                         'status' => $order->status->label(),
                         'branch' => $order->branch?->name,
                         'notary' => $order->notary?->name,
-                        'created_at' => $order->created_at?->format('d M Y, H:i'),
+                        'created_at' => $order->created_at?->format('d M Y|H:i'),
                         'sent_to_notary_at' => $order->sent_to_notary_at?->format('d M Y H:i'),
                         'risk_flag' => $order->risk_flag,
                         'is_closed' => in_array($order->status->value, $closedStatuses, true),

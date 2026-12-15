@@ -172,7 +172,7 @@ export default function OrdersIndex({
                                     <tr><td colSpan={9}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
                                     <tr key={order.id} aria-label={priorityLabel(order)} className={`border-t border-l-[3px] align-top ${priorityBorder(order)}`}>
-                                        <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
+                                        <td className="px-4 py-3 whitespace-nowrap">{order.created_at?.split('|').map((part, index) => <span key={index} className={index > 0 ? 'block text-muted-foreground' : 'block'}>{part}</span>)}</td>
                                         <td className="px-4 py-3">
                                             <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
                                             {hasRiskIndicator(order) && <div className="mt-2"><SimStatusBadge label="Risiko" tone="danger" /></div>}
