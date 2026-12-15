@@ -16,10 +16,10 @@ final class OrderRisk
         (clone $orders)
             ->where(function (Builder $query): void {
                 $query->where('orders.risk_flag', true)
+                    ->orWhereDate('orders.covernote_end', '<', today())
                     ->orWhereHas('collaterals', fn (Builder $collaterals) => $collaterals
-                        ->where(fn (Builder $query) => $query
-                            ->whereDate('covernote_end', '<', today())
-                            ->orWhere('sla_due_at', '<', now())));
+                        ->where('sla_due_at', '<', now()))
+                    ->orWhereHas('collaterals.jobs', fn (Builder $jobs) => self::constrainOverdueJobs($jobs));
             })
             ->select('orders.*')
             ->with(['collaterals.jobs.progress', 'stepFees'])
@@ -80,14 +80,13 @@ final class OrderRisk
         $order->loadMissing(['collaterals.jobs.progress', 'stepFees']);
         $reasons = [];
 
-        foreach ($order->collaterals as $collateral) {
-            if ($collateral->covernote_status !== TrackCCovernoteStatus::DigantiSertifikat
-                && $collateral->covernote_end?->lt($now->toDateString())) {
-                $reasons[] = $collateral->nama_agunan
-                    ? "Covernote {$collateral->nama_agunan} kedaluwarsa"
-                    : 'Covernote kedaluwarsa';
-            }
+        $covernoteReplacedForAllCollaterals = $order->collaterals->isNotEmpty()
+            && $order->collaterals->every(fn (OrderCollateral $collateral): bool => $collateral->covernote_status === TrackCCovernoteStatus::DigantiSertifikat);
+        if (! $covernoteReplacedForAllCollaterals && $order->covernote_end?->lt($now->toDateString())) {
+            $reasons[] = 'Covernote order kedaluwarsa';
+        }
 
+        foreach ($order->collaterals as $collateral) {
             if (self::hasOverdueActiveWork($order, $collateral, $now)) {
                 $reasons[] = $collateral->nama_agunan
                     ? "SLA pekerjaan {$collateral->nama_agunan} terlewati"

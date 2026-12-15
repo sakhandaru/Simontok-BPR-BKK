@@ -67,15 +67,6 @@ class OrderController extends Controller
 
         $sort = $filters['sort'] ?? 'created_at';
         $direction = $filters['direction'] ?? 'desc';
-        $applyRiskCondition = static function ($query): void {
-            $query->whereNotIn('status', OrderStages::closedStatuses())
-                ->where(function ($risk): void {
-                    $risk->where('risk_flag', true)
-                        ->orWhereDate('covernote_end', '<', today())
-                        ->orWhereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs));
-                });
-        };
-
         return Inertia::render('simontok/orders/index', [
             'orders' => Order::query()
                 ->submitted()
@@ -97,8 +88,8 @@ class OrderController extends Controller
                     });
                 })
                 ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', OrderStages::equivalentStatuses($status)))
-                ->when(($filters['risk'] ?? null) === '1', $applyRiskCondition)
-                ->when(($filters['risk'] ?? null) === '0', fn ($query) => $query->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->where(fn ($query) => $query->whereNull('covernote_end')->orWhereDate('covernote_end', '>=', today()))->whereDoesntHave('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
+                ->when(($filters['risk'] ?? null) === '1', fn ($query) => $query->where('risk_flag', true))
+                ->when(($filters['risk'] ?? null) === '0', fn ($query) => $query->whereNotIn('status', $closedStatuses)->where('risk_flag', false))
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
                 ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['payment'] ?? null) === 'none', fn ($query) => $query->doesntHave('paymentRequest'))
@@ -191,7 +182,7 @@ class OrderController extends Controller
             'orderSummary' => [
                 'total' => (clone $visibleOrders)->count(),
                 'safe' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->where(fn ($query) => $query->whereNull('covernote_end')->orWhereDate('covernote_end', '>=', today()))->whereDoesntHave('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->count(),
-                'risk' => (clone $visibleOrders)->where($applyRiskCondition)->count(),
+                'risk' => (clone $visibleOrders)->where('risk_flag', true)->count(),
                 'closed' => (clone $visibleOrders)->whereIn('status', $closedStatuses)->count(),
                 'billing_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
             ],

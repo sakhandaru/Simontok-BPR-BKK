@@ -323,7 +323,7 @@ function priorityLabel(order: OrderItem): string {
 }
 
 function hasRiskIndicator(order: OrderItem): boolean {
-    return !order.is_closed && (order.risk_flag || order.sla_state === 'overdue' || order.covernote_state === 'overdue');
+    return !order.is_closed && order.risk_flag;
 }
 
 OrdersIndex.layout = {
