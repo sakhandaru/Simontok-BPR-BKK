@@ -289,6 +289,7 @@ class ReportController extends Controller
                 'notaries.id as notary_id',
                 'notaries.name as notary_name',
                 'orders.covernote_approved_at',
+                'orders.sla_due_at',
                 'completion_history.completed_at',
             ]);
         $notaryTotals = (clone $orders)
@@ -296,6 +297,7 @@ class ReportController extends Controller
             ->select('notaries.id as notary_id', 'notaries.name as notary_name')
             ->selectRaw('SUM(CASE WHEN orders.status = ? THEN 1 ELSE 0 END) as completed_orders', [TrackAStatus::Selesai->value])
             ->selectRaw('SUM(CASE WHEN orders.status NOT IN (?, ?, ?) THEN 1 ELSE 0 END) as active_orders', $closedStatuses)
+            ->selectRaw('SUM(CASE WHEN orders.status NOT IN (?, ?, ?) AND orders.sla_due_at IS NOT NULL AND orders.sla_due_at < ? THEN 1 ELSE 0 END) as overdue_active_orders', [...$closedStatuses, now()])
             ->groupBy('notaries.id', 'notaries.name')
             ->orderByDesc('completed_orders')
             ->get();
@@ -308,6 +310,7 @@ class ReportController extends Controller
             return ['month' => $month, 'label' => $date->locale('id')->translatedFormat('M y')];
         });
         $notaryPerformance = $performanceNotaries->map(function ($notary) use ($notaryCompletedRows, $notaryChartMonths): array {
+            $periodRows = $notaryCompletedRows->where('notary_id', (int) $notary->notary_id);
             $monthly = $notaryCompletedRows->where('notary_id', (int) $notary->notary_id)->groupBy(function ($row): string {
                 return CarbonImmutable::parse($row->completed_at)->format('Y-m');
             });
@@ -324,12 +327,19 @@ class ReportController extends Controller
                     : round(($durations->get($count / 2 - 1) + $durations->get($count / 2)) / 2, 1));
                 $completedCounts[] = $count;
             }
+            $lateCompletedOrders = $periodRows->filter(fn ($row): bool => $row->sla_due_at !== null
+                && CarbonImmutable::parse($row->completed_at)->gt(CarbonImmutable::parse($row->sla_due_at)))->count();
+            $periodCompletedOrders = $periodRows->count();
 
             return [
                 'notary_id' => (int) $notary->notary_id,
                 'name' => $notary->notary_name,
                 'active_orders' => (int) $notary->active_orders,
+                'overdue_active_orders' => (int) $notary->overdue_active_orders,
                 'completed_orders' => (int) $notary->completed_orders,
+                'period_completed_orders' => $periodCompletedOrders,
+                'late_completed_orders' => $lateCompletedOrders,
+                'late_completion_rate' => $periodCompletedOrders > 0 ? (int) round(($lateCompletedOrders / $periodCompletedOrders) * 100) : 0,
                 'median_days' => $medianDays,
                 'completed_counts' => $completedCounts,
                 'period_median_days' => $notaryCompletedRows->where('notary_id', (int) $notary->notary_id)

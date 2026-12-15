@@ -177,7 +177,11 @@ export default function ReportsIndex({
         notary_id: number;
         name: string;
         active_orders: number;
+        overdue_active_orders: number;
         completed_orders: number;
+        period_completed_orders: number;
+        late_completed_orders: number;
+        late_completion_rate: number;
         period_median_days: number | null;
         median_days: (number | null)[];
         completed_counts: number[];
@@ -1008,7 +1012,11 @@ function NotaryPerformanceReport({
         notary_id: number;
         name: string;
         active_orders: number;
+        overdue_active_orders: number;
         completed_orders: number;
+        period_completed_orders: number;
+        late_completed_orders: number;
+        late_completion_rate: number;
         period_median_days: number | null;
         median_days: (number | null)[];
         completed_counts: number[];
@@ -1022,12 +1030,17 @@ function NotaryPerformanceReport({
     ])) satisfies ChartConfig;
     const activeTotal = performance.reduce((sum, item) => sum + item.active_orders, 0);
     const completedTotal = performance.reduce((sum, item) => sum + item.completed_orders, 0);
+    const overdueActiveTotal = performance.reduce((sum, item) => sum + item.overdue_active_orders, 0);
+    const periodCompletedTotal = performance.reduce((sum, item) => sum + item.period_completed_orders, 0);
+    const lateCompletedTotal = performance.reduce((sum, item) => sum + item.late_completed_orders, 0);
+    const lateRate = periodCompletedTotal > 0 ? Math.round((lateCompletedTotal / periodCompletedTotal) * 100) : 0;
 
     return <>
-        <section className="grid gap-3 sm:grid-cols-3">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <SimKpiCard label="Notaris dibandingkan" value={performance.length} note="Mengikuti filter cabang dan notaris" icon={Users} />
+            <SimKpiCard label="Selesai lewat SLA" value={`${lateCompletedTotal} (${lateRate}%)`} note={`Dari ${periodCompletedTotal} order selesai pada periode`} icon={FileCheck2} tone={lateCompletedTotal ? 'warning' : 'success'} />
+            <SimKpiCard label="Aktif terlambat" value={overdueActiveTotal} note={`Dari ${activeTotal} order aktif saat ini`} icon={TimerReset} tone={overdueActiveTotal ? 'warning' : 'info'} />
             <SimKpiCard label="Order selesai" value={completedTotal} note="Dalam cakupan filter laporan" icon={FileCheck2} tone="success" />
-            <SimKpiCard label="Order aktif" value={activeTotal} note="Beban kerja saat ini" icon={TimerReset} tone="info" />
         </section>
         <ReportPanel title="Median durasi penyelesaian" subtitle="Hari sejak biaya disetujui Admin Legal sampai order selesai. Hanya order selesai yang dihitung; titik kosong berarti belum ada penyelesaian pada bulan itu." icon={Users}>
             {chartData.length === 0 || performance.length === 0 ? <EmptyReport message="Belum ada order selesai pada cakupan filter ini." /> : <div className="p-4">
@@ -1054,10 +1067,11 @@ function NotaryPerformanceReport({
                     <div className="font-medium">{notary.name}</div>
                     <span className="size-2.5 rounded-full" style={{ backgroundColor: palette[performance.indexOf(notary) % palette.length] }} aria-hidden="true" />
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+                <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 text-sm sm:grid-cols-4">
                     <div><div className="text-xs text-muted-foreground">Median</div><div className="mt-1 font-semibold tabular-nums">{notary.period_median_days === null ? '—' : `${notary.period_median_days.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`}</div></div>
-                    <div><div className="text-xs text-muted-foreground">Selesai</div><div className="mt-1 font-semibold tabular-nums">{notary.completed_orders}</div></div>
-                    <div><div className="text-xs text-muted-foreground">Aktif</div><div className="mt-1 font-semibold tabular-nums">{notary.active_orders}</div></div>
+                    <div><div className="text-xs text-muted-foreground">Selesai</div><div className="mt-1 font-semibold tabular-nums">{notary.period_completed_orders}</div></div>
+                    <div><div className="text-xs text-muted-foreground">Lewat SLA</div><div className="mt-1 font-semibold tabular-nums">{notary.late_completed_orders} ({notary.late_completion_rate}%)</div></div>
+                    <div><div className="text-xs text-muted-foreground">Aktif terlambat</div><div className="mt-1 font-semibold tabular-nums">{notary.overdue_active_orders}</div></div>
                 </div>
             </section>)}
         </div>
