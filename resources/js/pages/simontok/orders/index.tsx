@@ -161,7 +161,7 @@ export default function OrdersIndex({
                                 {orders.data.length === 0 ? (
                                     <tr><td colSpan={8}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
-                                    <tr key={order.id} className={`border-t border-l-2 align-top ${order.risk_flag ? 'border-l-red-500/80' : toneBorder(order.status)}`}>
+                                    <tr key={order.id} aria-label={priorityLabel(order)} className={`border-t border-l-2 align-top ${priorityBorder(order)}`}>
                                         <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
                                         <td className="px-4 py-3">
                                             <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
@@ -209,7 +209,7 @@ export default function OrdersIndex({
                         {orders.data.length === 0 ? (
                             <SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} />
                         ) : sortedOrders.map((order) => (
-                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${order.risk_flag ? 'border-red-500/50 border-l-red-500/80' : `border-border ${toneForStatus(order.status) === 'neutral' ? 'border-l-foreground/40' : toneBorder(order.status)}`}`}>
+                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}. ${priorityLabel(order)}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priorityBorder(order)} ${order.risk_flag ? 'border-red-500/50' : 'border-border'}`}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="font-medium">{order.order_no}</div>
@@ -283,9 +283,18 @@ function SlaInfo({ dueAt, state }: { dueAt: string | null; state: OrderItem['sla
     return <div className="text-sm"><span className={tone}>{label}</span><span className="ml-1 text-muted-foreground">· {dueAt}</span></div>;
 }
 
-function toneBorder(status: string): string {
-    const tone = toneForStatus(status);
-    return tone === 'success' ? 'border-l-emerald-500/60' : tone === 'warning' ? 'border-l-amber-500/60' : tone === 'danger' ? 'border-l-red-500/60' : tone === 'info' ? 'border-l-sky-500/60' : 'border-l-transparent';
+function priorityBorder(order: OrderItem): string {
+    if (order.risk_flag || order.sla_state === 'overdue') return 'border-l-red-500/80';
+    if (order.sla_state === 'due_soon') return 'border-l-amber-500/80';
+    if (order.sla_state === 'none') return 'border-l-muted-foreground/40';
+    return 'border-l-emerald-500/70';
+}
+
+function priorityLabel(order: OrderItem): string {
+    if (order.risk_flag || order.sla_state === 'overdue') return 'Risiko atau SLA terlambat';
+    if (order.sla_state === 'due_soon') return 'SLA mendekati batas';
+    if (order.sla_state === 'none') return 'Belum dijadwalkan';
+    return 'Lancar';
 }
 
 OrdersIndex.layout = {
