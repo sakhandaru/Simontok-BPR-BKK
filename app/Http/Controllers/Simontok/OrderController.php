@@ -51,6 +51,7 @@ class OrderController extends Controller
             'sla' => ['nullable', Rule::in(['due_soon', 'overdue'])],
             'payment' => ['nullable', Rule::in(['none', 'requested', 'paid'])],
             'active' => ['nullable', Rule::in(['1'])],
+            'closed' => ['nullable', Rule::in(['1'])],
             'stage' => ['nullable', 'string', Rule::in(OrderStages::keys())],
             'age' => ['nullable', Rule::in(['0-7', '8-14', '15-30', 'gt-30'])],
             'covernote' => ['nullable', Rule::in(['expired', 'due7', 'due14', 'due30'])],
@@ -96,6 +97,7 @@ class OrderController extends Controller
                 ->when(($filters['payment'] ?? null) === 'requested', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui'])))
                 ->when(($filters['payment'] ?? null) === 'paid', fn ($query) => $query->whereHas('paymentRequest', fn ($query) => $query->where('status', 'dibayar')))
                 ->when($filters['active'] ?? null, fn ($query) => $query->whereNotIn('status', $closedStatuses))
+                ->when($filters['closed'] ?? null, fn ($query) => $query->whereIn('status', $closedStatuses))
                 ->when($filters['stage'] ?? null, fn ($query, string $stage) => $query->whereIn('status', OrderStages::statuses($stage)))
                 // Rentang umur mengikuti matriks aging dashboard: umur = hari penuh sejak order dibuat.
                 ->when(($filters['age'] ?? null) === '0-7', fn ($query) => $query->where('created_at', '>', now()->subDays(8)))
@@ -161,6 +163,7 @@ class OrderController extends Controller
                 'sla' => $filters['sla'] ?? '',
                 'payment' => $filters['payment'] ?? '',
                 'active' => $filters['active'] ?? '',
+                'closed' => $filters['closed'] ?? '',
                 'stage' => $filters['stage'] ?? '',
                 'age' => $filters['age'] ?? '',
                 'covernote' => $filters['covernote'] ?? '',
@@ -180,6 +183,7 @@ class OrderController extends Controller
                 'total' => (clone $visibleOrders)->count(),
                 'safe' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->count(),
                 'risk' => (clone $visibleOrders)->where('risk_flag', true)->count(),
+                'closed' => (clone $visibleOrders)->whereIn('status', $closedStatuses)->count(),
                 'billing_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
             ],
             'createOptions' => [

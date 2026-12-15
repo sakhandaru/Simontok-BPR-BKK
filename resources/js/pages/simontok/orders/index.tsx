@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowRight, CircleHelp, FileText, Plus, ReceiptText, Save, TimerReset } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp, FileText, Plus, ReceiptText, TimerReset } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SimEmptyState } from '@/components/sim-empty-state';
 import { SimPageHeader } from '@/components/sim-page-header';
@@ -40,6 +40,7 @@ export default function OrdersIndex({
         sla: string;
         payment: string;
         active: string;
+        closed: string;
         stage: string;
         age: string;
         covernote: string;
@@ -49,7 +50,7 @@ export default function OrdersIndex({
     };
     statuses: StatusOption[];
     stages: StatusOption[];
-    orderSummary: { total: number; safe: number; risk: number; billing_queue: number };
+    orderSummary: { total: number; safe: number; risk: number; closed: number; billing_queue: number };
 }) {
     const { auth } = usePage<{ auth: { permissions?: string[] } }>().props;
     const canCreate = auth.permissions?.includes('orders.create') ?? false;
@@ -87,6 +88,7 @@ export default function OrdersIndex({
         ['doc', (value) => `Dokumen: ${{ menunggu_verifikasi: 'menunggu verifikasi', perlu_perbaikan: 'perlu perbaikan', dokumen_valid: 'dokumen valid', draft_diunggah: 'draft diunggah', final_diunggah: 'final diunggah', final_divalidasi: 'final divalidasi' }[value] ?? value}`],
         ['risk', (value) => value === '1' ? 'Prioritas: risiko aktif' : 'Prioritas: aman'],
         ['active', () => 'Order aktif'],
+        ['closed', () => 'Order ditutup'],
     ];
     const activeChips = chipLabels
         .filter(([key]) => Boolean(filters[key]))
@@ -106,22 +108,25 @@ export default function OrdersIndex({
                     actions={canCreate ? <Button asChild><Link href="/orders/create"><Plus className="size-4" />Buat order</Link></Button> : undefined}
                 />
 
-                <section className="grid grid-cols-4 divide-x rounded-md border bg-card md:hidden" aria-label="Ringkasan order">
+                <section className="grid grid-cols-5 divide-x rounded-md border bg-card md:hidden" aria-label="Ringkasan order">
                     <SummaryCompact label="Total" value={orderSummary.total} onClick={() => go({}, true)} />
                     <SummaryCompact label="Aman" value={orderSummary.safe} onClick={() => go({ active: '1', risk: '0' })} />
                     <SummaryCompact label="Risiko" value={orderSummary.risk} onClick={() => go({ risk: '1' })} />
+                    <SummaryCompact label="Ditutup" value={orderSummary.closed} onClick={() => go({ active: '', risk: '', closed: '1' })} />
                     <SummaryCompact label="Tagihan" value={orderSummary.billing_queue} onClick={() => go({ payment: 'requested' })} />
                 </section>
 
-                <section className="hidden grid-cols-2 gap-2 sm:gap-3 md:grid xl:grid-cols-4">
+                <section className="hidden grid-cols-2 gap-2 sm:gap-3 md:grid xl:grid-cols-5">
                     <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({}, true)} tone="info" />
                     <Summary label="Aman" value={orderSummary.safe} note="Order aktif tanpa risiko" icon={TimerReset} onClick={() => go({ active: '1', risk: '0' })} tone="success" />
                     <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} help="Order dihitung berisiko jika covernote sudah kedaluwarsa atau pekerjaan aktif melewati SLA." onClick={() => go({ risk: '1' })} tone="danger" />
+                    <Summary label="Ditutup" value={orderSummary.closed} note="Selesai, dibatalkan, atau ditolak" icon={CheckCircle2} onClick={() => go({ active: '', risk: '', closed: '1' })} tone="info" />
                     <Summary label="Tagihan menunggu pemeriksaan" value={orderSummary.billing_queue} note="Menunggu persetujuan dan pencatatan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
                 </section>
 
-                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => go({}, true)} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.stage, data.age, data.covernote, data.doc].filter(Boolean).length} quickFilters={[
+                <SimFilterBar search={data.search} searchPlaceholder="Cari no order, nasabah, atau rekening" onSearchChange={(value) => setData('search', value)} onApply={submit} onReset={() => go({}, true)} activeFilterCount={[data.status, data.risk, data.sla, data.payment, data.active, data.closed, data.stage, data.age, data.covernote, data.doc].filter(Boolean).length} quickFilters={[
                     { label: 'Order aktif', active: data.active === '1', onSelect: () => go({ active: '1' }) },
+                    { label: 'Order ditutup', active: data.closed === '1', onSelect: () => go({ active: '', closed: '1' }) },
                     { label: 'Risiko aktif', active: data.risk === '1', onSelect: () => go({ risk: '1' }) },
                     { label: 'Menunggu notaris', active: data.status === 'menunggu_verifikasi_notaris', onSelect: () => go({ status: 'menunggu_verifikasi_notaris' }) },
                     { label: 'Menunggu validasi dokumen final', active: ['draft_diunggah', 'menunggu_validasi_bpr'].includes(data.status), onSelect: () => go({ status: 'draft_diunggah' }) },
