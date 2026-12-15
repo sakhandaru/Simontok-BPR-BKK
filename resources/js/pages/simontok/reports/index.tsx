@@ -15,7 +15,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,6 +70,7 @@ export default function ReportsIndex({
     reportKpis,
     byBranch,
     branchDirectory,
+    branchMonthlyTrend,
     byNotary,
     covernoteReport,
     outstandingOrders,
@@ -119,6 +120,14 @@ export default function ReportsIndex({
         completed_orders: number;
         active_orders: number;
         risk_orders: number;
+    }[];
+    branchMonthlyTrend: {
+        branch_id: number;
+        total_orders: number[];
+        active_orders: number[];
+        completed_orders: number[];
+        completion_rate: number[];
+        risk_orders: number[];
     }[];
     byNotary: PaginatedRows<{
         notary_id: number;
@@ -267,7 +276,7 @@ export default function ReportsIndex({
                 {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
-                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Perbandingan jumlah dan penyelesaian order per cabang." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchScale={branchDirectory} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Angka mengikuti filter laporan; grafik mini membandingkan lima bulan terakhir." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
@@ -973,28 +982,25 @@ function ReportTab({
 
 function DistributionTable({
     rows,
-    branchScale,
+    branchMonthlyTrend,
     firstLabel,
     firstValue,
     action,
 }: {
     rows: PaginatedRows<any>;
-    branchScale?: { total_orders: number; active_orders: number; completed_orders: number; risk_orders: number }[];
+    branchMonthlyTrend?: { branch_id: number; total_orders: number[]; active_orders: number[]; completed_orders: number[]; completion_rate: number[]; risk_orders: number[] }[];
     firstLabel: string;
     firstValue: (row: any) => string;
     action?: (row: any) => ReactNode;
 }) {
-    const maxTotal = Math.max(0, ...(branchScale ?? []).map((branch) => branch.total_orders));
-    const maxActive = Math.max(0, ...(branchScale ?? []).map((branch) => branch.active_orders));
-    const maxCompleted = Math.max(0, ...(branchScale ?? []).map((branch) => branch.completed_orders));
-    const maxRisk = Math.max(0, ...(branchScale ?? []).map((branch) => branch.risk_orders));
+    const trendsByBranch = new Map((branchMonthlyTrend ?? []).map((trend) => [trend.branch_id, trend]));
 
     if (rows.data.length === 0)
         return <EmptyReport message="Belum ada data pada cakupan ini." />;
     return (
         <>
             <div className="hidden max-h-[26rem] overflow-auto md:block">
-                <table className={`sim-table ${branchScale ? 'min-w-[760px]' : 'min-w-[520px]'}`}>
+                <table className={`sim-table ${branchMonthlyTrend ? 'min-w-[880px]' : 'min-w-[520px]'}`}>
                     <thead className="bg-muted/20 text-left text-xs text-muted-foreground">
                         <tr>
                             <th>{firstLabel}</th>
@@ -1007,31 +1013,29 @@ function DistributionTable({
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.data.map((row) => (
-                            <tr key={firstValue(row)} className="border-t">
-                                <td className="font-medium">
-                                    {firstValue(row)}
+                        {rows.data.map((row) => {
+                            const trend = trendsByBranch.get(row.branch_id);
+
+                            return <tr key={firstValue(row)} className="border-t">
+                                <td className="font-medium">{firstValue(row)}</td>
+                                <td className="text-right tabular-nums">
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.total_orders} values={trend?.total_orders ?? []} label={`${firstValue(row)} total order`} /> : row.total_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchScale ? <MiniMetricBar value={row.total_orders} max={maxTotal} /> : row.total_orders}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.active_orders ?? 0} values={trend?.active_orders ?? []} label={`${firstValue(row)} order aktif`} /> : row.active_orders ?? '-'}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchScale ? <MiniMetricBar value={row.active_orders ?? 0} max={maxActive} /> : row.active_orders ?? '-'}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completed_orders} values={trend?.completed_orders ?? []} label={`${firstValue(row)} order selesai`} tone="success" /> : row.completed_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchScale ? <MiniMetricBar value={row.completed_orders} max={maxCompleted} tone="success" /> : row.completed_orders}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completion_rate ?? 0} values={trend?.completion_rate ?? []} label={`${firstValue(row)} rasio selesai`} tone="success" suffix="%" /> : `${row.completion_rate ?? 0}%`}
                                 </td>
-                                <td className="text-right tabular-nums">
-                                    {branchScale ? <MiniMetricBar value={row.completion_rate ?? 0} max={100} tone="success" suffix="%" /> : `${row.completion_rate ?? 0}%`}
-                                </td>
-                                <td
-                                    className={`text-right tabular-nums ${row.risk_orders > 0 ? 'font-semibold text-[var(--status-danger)]' : 'text-muted-foreground'}`}
-                                >
-                                    {branchScale ? <MiniMetricBar value={row.risk_orders} max={maxRisk} tone="danger" /> : row.risk_orders}
+                                <td className={`text-right tabular-nums ${row.risk_orders > 0 ? 'font-semibold text-[var(--status-danger)]' : 'text-muted-foreground'}`}>
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.risk_orders} values={trend?.risk_orders ?? []} label={`${firstValue(row)} order berisiko`} tone="danger" /> : row.risk_orders}
                                 </td>
                                 {action && <td className="text-right">{action(row)}</td>}
-                            </tr>
-                        ))}
+                            </tr>;
+                        })}
                     </tbody>
                 </table>
             </div>
@@ -1074,19 +1078,21 @@ function DistributionTable({
     );
 }
 
-function MiniMetricBar({ value, max, tone = 'info', suffix = '' }: { value: number; max: number; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
-    const width = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
-    const fillTone = tone === 'success'
-        ? 'bg-[var(--track-success)]'
-        : tone === 'danger'
-          ? 'bg-[var(--status-danger)]'
-          : 'bg-[var(--status-info)]';
+function MiniAreaMetric({ value, values, label, tone = 'info', suffix = '' }: { value: number; values: number[]; label: string; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
+    const color = tone === 'success' ? 'var(--track-success)' : tone === 'danger' ? 'var(--status-danger)' : 'var(--status-info)';
+    const series = values.length === 5 ? values : [0, 0, 0, 0, 0];
+    const data = series.map((point, index) => ({ month: index, value: point }));
+    const maxValue = Math.max(1, ...series);
 
-    return <div className="ml-auto w-14">
-        <div>{value}{suffix}</div>
-        <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <div className={`h-full rounded-full ${fillTone}`} style={{ width: `${width}%` }} />
-        </div>
+    return <div className="ml-auto flex w-[6.25rem] items-center justify-end gap-2">
+        <span role="img" aria-label={`${label}, lima bulan terakhir`} className="shrink-0">
+            <AreaChart width={48} height={24} data={data} margin={{ top: 2, right: 1, bottom: 1, left: 1 }}>
+                <XAxis hide dataKey="month" type="number" domain={[0, 4]} />
+                <YAxis hide domain={[0, maxValue]} />
+                <Area type="monotone" dataKey="value" stroke={color} fill={color} fillOpacity={0.16} strokeWidth={1.5} dot={false} isAnimationActive={false} />
+            </AreaChart>
+        </span>
+        <span className="min-w-7 text-right">{value}{suffix}</span>
     </div>;
 }
 

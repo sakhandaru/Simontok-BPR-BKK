@@ -13,6 +13,7 @@ use App\Models\OrderCollateral;
 use App\Models\User;
 use App\Support\OrderStages;
 use App\Support\OrderRisk;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -138,6 +139,9 @@ class ReportController extends Controller
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
         ]);
+        $isGlobalScope = $branchScopeId === null
+            && $request->query('scope') === 'global'
+            && !($filters['branch_id'] ?? null);
 
         $orders = Order::query()->submitted()->visibleTo($request->user())
             ->where('status', '!=', TrackAStatus::PerluPengalihanNotaris->value)
@@ -191,11 +195,57 @@ class ReportController extends Controller
                 ];
             })
             ->values();
+        $trendStart = CarbonImmutable::now()->startOfMonth()->subMonths(4);
+        $trendMonths = collect(range(0, 4))
+            ->map(fn (int $offset) => $trendStart->addMonths($offset)->format('Y-m'));
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', orders.created_at)"
+            : "DATE_FORMAT(orders.created_at, '%Y-%m')";
+        $branchMonthlyTrend = $isGlobalScope ? Order::query()
+            ->submitted()
+            ->visibleTo($user)
+            ->where('orders.status', '!=', TrackAStatus::PerluPengalihanNotaris->value)
+            ->where('orders.created_at', '>=', $trendStart->toDateTimeString())
+            ->when($branchScopeId, fn ($query, int $branchId) => $query->where('orders.branch_id', $branchId))
+            ->when($filters['notary_id'] ?? null, fn ($query, int $notaryId) => $query->where('orders.notary_id', $notaryId))
+            ->select('orders.branch_id')
+            ->selectRaw("{$monthExpression} as month")
+            ->selectRaw('COUNT(orders.id) as total_orders')
+            ->selectRaw('SUM(CASE WHEN orders.status NOT IN (?, ?, ?) THEN 1 ELSE 0 END) as active_orders', $closedStatuses)
+            ->selectRaw('SUM(CASE WHEN orders.status = ? THEN 1 ELSE 0 END) as completed_orders', [TrackAStatus::Selesai->value])
+            ->selectRaw('SUM(CASE WHEN orders.risk_flag = 1 THEN 1 ELSE 0 END) as risk_orders')
+            ->groupBy('orders.branch_id', 'month')
+            ->get()
+            ->groupBy('branch_id')
+            ->map(function ($rows, string $branchId) use ($trendMonths): array {
+                $byMonth = $rows->keyBy('month');
+                $points = $trendMonths->map(function (string $month) use ($byMonth): array {
+                    $row = $byMonth->get($month);
+                    $total = (int) ($row?->total_orders ?? 0);
+                    $completed = (int) ($row?->completed_orders ?? 0);
+
+                    return [
+                        'total_orders' => $total,
+                        'active_orders' => (int) ($row?->active_orders ?? 0),
+                        'completed_orders' => $completed,
+                        'completion_rate' => $total > 0 ? (int) round(($completed / $total) * 100) : 0,
+                        'risk_orders' => (int) ($row?->risk_orders ?? 0),
+                    ];
+                });
+
+                return [
+                    'branch_id' => (int) $branchId,
+                    'total_orders' => $points->pluck('total_orders')->all(),
+                    'active_orders' => $points->pluck('active_orders')->all(),
+                    'completed_orders' => $points->pluck('completed_orders')->all(),
+                    'completion_rate' => $points->pluck('completion_rate')->all(),
+                    'risk_orders' => $points->pluck('risk_orders')->all(),
+                ];
+            })
+            ->values() : collect();
 
         return Inertia::render('simontok/reports/index', [
-            'globalScope' => $branchScopeId === null
-                && $request->query('scope') === 'global'
-                && !($filters['branch_id'] ?? null),
+            'globalScope' => $isGlobalScope,
             'directoryMode' => $request->missing('scope') && !($filters['branch_id'] ?? null),
             'initialTab' => match ($request->string('view')->value()) {
                 'orders' => 'orders',
@@ -213,6 +263,7 @@ class ReportController extends Controller
             ],
             'branches' => Branch::where('code', '!=', '000')->when($branchScopeId, fn ($query, int $branchId) => $query->whereKey($branchId))->orderBy('code')->get(['id', 'code', 'name']),
             'branchDirectory' => $branchDirectory,
+            'branchMonthlyTrend' => $branchMonthlyTrend,
             'notaries' => Notary::when($branchScopeId, fn ($query, int $branchId) => $query->whereHas('branches', fn ($query) => $query->whereKey($branchId)->where('branch_notary.is_active', true)))->orderBy('name')->get(['id', 'name']),
             'summary' => [
                 'total_orders' => $totalOrders,
