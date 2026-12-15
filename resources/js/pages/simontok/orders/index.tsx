@@ -308,6 +308,7 @@ function CovernoteInfo({ dueAt, state }: { dueAt: string | null; state: OrderIte
 }
 
 function priorityBorder(order: OrderItem): string {
+    if (order.is_closed) return 'border-l-[var(--brand-blue)]';
     if (hasRiskIndicator(order)) return 'border-l-red-500/80';
     if (order.sla_state === 'due_soon') return 'border-l-amber-500/80';
     if (order.sla_state === 'none') return 'border-l-muted-foreground/40';
