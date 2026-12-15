@@ -15,7 +15,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,6 +70,7 @@ export default function ReportsIndex({
     reportKpis,
     byBranch,
     branchDirectory,
+    branchTrendMonths,
     branchMonthlyTrend,
     byNotary,
     covernoteReport,
@@ -121,6 +122,7 @@ export default function ReportsIndex({
         active_orders: number;
         risk_orders: number;
     }[];
+    branchTrendMonths: string[];
     branchMonthlyTrend: {
         branch_id: number;
         total_orders: number[];
@@ -276,7 +278,7 @@ export default function ReportsIndex({
                 {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
-                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Angka mengikuti filter laporan; grafik mini membandingkan lima bulan terakhir." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Angka mengikuti filter laporan; grafik mini membandingkan lima bulan terakhir." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
@@ -982,12 +984,14 @@ function ReportTab({
 
 function DistributionTable({
     rows,
+    branchTrendMonths,
     branchMonthlyTrend,
     firstLabel,
     firstValue,
     action,
 }: {
     rows: PaginatedRows<any>;
+    branchTrendMonths?: string[];
     branchMonthlyTrend?: { branch_id: number; total_orders: number[]; active_orders: number[]; completed_orders: number[]; completion_rate: number[]; risk_orders: number[] }[];
     firstLabel: string;
     firstValue: (row: any) => string;
@@ -1019,19 +1023,19 @@ function DistributionTable({
                             return <tr key={firstValue(row)} className="border-t">
                                 <td className="font-medium">{firstValue(row)}</td>
                                 <td className="text-right tabular-nums">
-                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.total_orders} values={trend?.total_orders ?? []} label={`${firstValue(row)} total order`} /> : row.total_orders}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.total_orders} values={trend?.total_orders ?? []} months={branchTrendMonths ?? []} label={`${firstValue(row)} total order`} /> : row.total_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.active_orders ?? 0} values={trend?.active_orders ?? []} label={`${firstValue(row)} order aktif`} /> : row.active_orders ?? '-'}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.active_orders ?? 0} values={trend?.active_orders ?? []} months={branchTrendMonths ?? []} label={`${firstValue(row)} order aktif`} /> : row.active_orders ?? '-'}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completed_orders} values={trend?.completed_orders ?? []} label={`${firstValue(row)} order selesai`} tone="success" /> : row.completed_orders}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completed_orders} values={trend?.completed_orders ?? []} months={branchTrendMonths ?? []} label={`${firstValue(row)} order selesai`} tone="success" /> : row.completed_orders}
                                 </td>
                                 <td className="text-right tabular-nums">
-                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completion_rate ?? 0} values={trend?.completion_rate ?? []} label={`${firstValue(row)} rasio selesai`} tone="success" suffix="%" /> : `${row.completion_rate ?? 0}%`}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.completion_rate ?? 0} values={trend?.completion_rate ?? []} months={branchTrendMonths ?? []} label={`${firstValue(row)} rasio selesai`} tone="success" suffix="%" /> : `${row.completion_rate ?? 0}%`}
                                 </td>
                                 <td className={`text-right tabular-nums ${row.risk_orders > 0 ? 'font-semibold text-[var(--status-danger)]' : 'text-muted-foreground'}`}>
-                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.risk_orders} values={trend?.risk_orders ?? []} label={`${firstValue(row)} order berisiko`} tone="danger" /> : row.risk_orders}
+                                    {branchMonthlyTrend ? <MiniAreaMetric value={row.risk_orders} values={trend?.risk_orders ?? []} months={branchTrendMonths ?? []} label={`${firstValue(row)} order berisiko`} tone="danger" /> : row.risk_orders}
                                 </td>
                                 {action && <td className="text-right">{action(row)}</td>}
                             </tr>;
@@ -1078,10 +1082,10 @@ function DistributionTable({
     );
 }
 
-function MiniAreaMetric({ value, values, label, tone = 'info', suffix = '' }: { value: number; values: number[]; label: string; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
+function MiniAreaMetric({ value, values, months, label, tone = 'info', suffix = '' }: { value: number; values: number[]; months: string[]; label: string; tone?: 'info' | 'success' | 'danger'; suffix?: string }) {
     const color = tone === 'success' ? 'var(--track-success)' : tone === 'danger' ? 'var(--status-danger)' : 'var(--status-info)';
     const series = values.length === 5 ? values : [0, 0, 0, 0, 0];
-    const data = series.map((point, index) => ({ month: index, value: point }));
+    const data = series.map((point, index) => ({ month: index, monthLabel: formatMonth(months[index] ?? ''), value: point }));
     const maxValue = Math.max(1, ...series);
 
     return <div className="ml-auto flex w-[6.25rem] items-center justify-end gap-2">
@@ -1090,9 +1094,20 @@ function MiniAreaMetric({ value, values, label, tone = 'info', suffix = '' }: { 
                 <XAxis hide dataKey="month" type="number" domain={[0, 4]} />
                 <YAxis hide domain={[0, maxValue]} />
                 <Area type="monotone" dataKey="value" stroke={color} fill={color} fillOpacity={0.16} strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                <RechartsTooltip content={<MiniAreaTooltip metricLabel={label} suffix={suffix} />} allowEscapeViewBox={{ x: true, y: true }} />
             </AreaChart>
         </span>
         <span className="min-w-7 text-right">{value}{suffix}</span>
+    </div>;
+}
+
+function MiniAreaTooltip({ active, payload, metricLabel, suffix }: { active?: boolean; payload?: { payload?: { monthLabel?: string; value?: number } }[]; metricLabel: string; suffix: string }) {
+    const point = payload?.[0]?.payload;
+    if (!active || !point) return null;
+
+    return <div className="pointer-events-none whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md">
+        <div className="text-muted-foreground">{point.monthLabel}</div>
+        <div className="font-medium">{metricLabel}: {point.value ?? 0}{suffix}</div>
     </div>;
 }
 

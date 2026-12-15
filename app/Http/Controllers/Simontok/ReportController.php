@@ -263,6 +263,7 @@ class ReportController extends Controller
             ],
             'branches' => Branch::where('code', '!=', '000')->when($branchScopeId, fn ($query, int $branchId) => $query->whereKey($branchId))->orderBy('code')->get(['id', 'code', 'name']),
             'branchDirectory' => $branchDirectory,
+            'branchTrendMonths' => $trendMonths->all(),
             'branchMonthlyTrend' => $branchMonthlyTrend,
             'notaries' => Notary::when($branchScopeId, fn ($query, int $branchId) => $query->whereHas('branches', fn ($query) => $query->whereKey($branchId)->where('branch_notary.is_active', true)))->orderBy('name')->get(['id', 'name']),
             'summary' => [
