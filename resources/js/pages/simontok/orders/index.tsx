@@ -304,7 +304,7 @@ function CovernoteInfo({ dueAt, state }: { dueAt: string | null; state: OrderIte
     if (!dueAt) return <div className="text-sm text-muted-foreground">Belum tersedia</div>;
     const label = state === 'overdue' ? 'Kedaluwarsa' : state === 'due_soon' ? 'Mendekati' : 'Aktif';
     const tone = state === 'overdue' ? 'font-medium text-destructive' : state === 'due_soon' ? 'font-medium text-amber-700 dark:text-amber-300' : 'font-medium';
-    return <div className="text-sm"><span className={tone}>{label}</span><span className="ml-1 text-muted-foreground">· {dueAt}</span></div>;
+    return <div className="text-sm"><span className={`block ${tone}`}>{label}</span><span className="block text-muted-foreground">{dueAt}</span></div>;
 }
 
 function priorityBorder(order: OrderItem): string {
