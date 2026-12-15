@@ -210,7 +210,9 @@ class ReportController extends Controller
         $requestedStart = isset($filters['date_from'])
             ? CarbonImmutable::parse($filters['date_from'])->startOfMonth()
             : $lastFiveMonthStart;
-        $trendStart = $requestedStart->greaterThan($lastFiveMonthStart) ? $requestedStart : $lastFiveMonthStart;
+        $trendStart = isset($filters['date_from'])
+            ? $requestedStart
+            : ($requestedStart->greaterThan($lastFiveMonthStart) ? $requestedStart : $lastFiveMonthStart);
         $trendMonths = collect();
         for ($month = $trendStart; $month->lessThanOrEqualTo($trendEnd); $month = $month->addMonth()) {
             $trendMonths->push($month->format('Y-m'));
@@ -262,6 +264,90 @@ class ReportController extends Controller
                 ];
             })
             ->values() : collect();
+
+        $notaryCompletedRows = (clone $orders)
+            ->where('orders.status', TrackAStatus::Selesai->value)
+            ->whereNotNull('orders.covernote_approved_at')
+            ->join('notaries', 'notaries.id', '=', 'orders.notary_id')
+            ->joinSub(
+                DB::table('order_status_histories')
+                    ->select('order_id')
+                    ->selectRaw('MIN(created_at) as completed_at')
+                    ->where('track', 'A')
+                    ->where('to_status', TrackAStatus::Selesai->value)
+                    ->groupBy('order_id'),
+                'completion_history',
+                'completion_history.order_id',
+                '=',
+                'orders.id',
+            )
+            ->where('completion_history.completed_at', '>=', $trendStart->startOfMonth()->toDateTimeString())
+            ->where('completion_history.completed_at', '<', $trendEnd->addMonth()->startOfMonth()->toDateTimeString())
+            ->when($filters['date_from'] ?? null, fn ($query, string $date) => $query->where('completion_history.completed_at', '>=', CarbonImmutable::parse($date)->startOfDay()->toDateTimeString()))
+            ->when($filters['date_to'] ?? null, fn ($query, string $date) => $query->where('completion_history.completed_at', '<=', CarbonImmutable::parse($date)->endOfDay()->toDateTimeString()))
+            ->get([
+                'notaries.id as notary_id',
+                'notaries.name as notary_name',
+                'orders.covernote_approved_at',
+                'completion_history.completed_at',
+            ]);
+        $notaryTotals = (clone $orders)
+            ->join('notaries', 'notaries.id', '=', 'orders.notary_id')
+            ->select('notaries.id as notary_id', 'notaries.name as notary_name')
+            ->selectRaw('SUM(CASE WHEN orders.status = ? THEN 1 ELSE 0 END) as completed_orders', [TrackAStatus::Selesai->value])
+            ->selectRaw('SUM(CASE WHEN orders.status NOT IN (?, ?, ?) THEN 1 ELSE 0 END) as active_orders', $closedStatuses)
+            ->groupBy('notaries.id', 'notaries.name')
+            ->orderByDesc('completed_orders')
+            ->get();
+        $performanceNotaries = ($filters['notary_id'] ?? null)
+            ? $notaryTotals->where('notary_id', (int) $filters['notary_id'])->values()
+            : $notaryTotals->take(6)->values();
+        $notaryChartMonths = $trendMonths->map(function (string $month): array {
+            $date = CarbonImmutable::createFromFormat('Y-m', $month);
+
+            return ['month' => $month, 'label' => $date->locale('id')->translatedFormat('M y')];
+        });
+        $notaryPerformance = $performanceNotaries->map(function ($notary) use ($notaryCompletedRows, $notaryChartMonths): array {
+            $monthly = $notaryCompletedRows->where('notary_id', (int) $notary->notary_id)->groupBy(function ($row): string {
+                return CarbonImmutable::parse($row->completed_at)->format('Y-m');
+            });
+            $medianDays = [];
+            $completedCounts = [];
+            foreach ($notaryChartMonths as $month) {
+                $durations = ($monthly->get($month['month']) ?? collect())
+                    ->map(fn ($row): float => max(0, CarbonImmutable::parse($row->covernote_approved_at)->diffInSeconds(CarbonImmutable::parse($row->completed_at)) / 86400))
+                    ->sort()
+                    ->values();
+                $count = $durations->count();
+                $medianDays[] = $count === 0 ? null : ($count % 2
+                    ? round($durations->get(intdiv($count, 2)), 1)
+                    : round(($durations->get($count / 2 - 1) + $durations->get($count / 2)) / 2, 1));
+                $completedCounts[] = $count;
+            }
+
+            return [
+                'notary_id' => (int) $notary->notary_id,
+                'name' => $notary->notary_name,
+                'active_orders' => (int) $notary->active_orders,
+                'completed_orders' => (int) $notary->completed_orders,
+                'median_days' => $medianDays,
+                'completed_counts' => $completedCounts,
+                'period_median_days' => $notaryCompletedRows->where('notary_id', (int) $notary->notary_id)
+                    ->map(fn ($row): float => max(0, CarbonImmutable::parse($row->covernote_approved_at)->diffInSeconds(CarbonImmutable::parse($row->completed_at)) / 86400))
+                    ->sort()
+                    ->median(),
+            ];
+        })->values();
+        $notaryChartData = $notaryChartMonths->map(function (array $month, int $index) use ($notaryPerformance): array {
+            $point = ['month' => $month['month'], 'label' => $month['label']];
+            foreach ($notaryPerformance as $notary) {
+                $key = 'notary_'.$notary['notary_id'];
+                $point[$key] = $notary['median_days'][$index] ?? null;
+                $point[$key.'_count'] = $notary['completed_counts'][$index] ?? 0;
+            }
+
+            return $point;
+        })->values();
 
         return Inertia::render('simontok/reports/index', [
             'globalScope' => $isGlobalScope,
@@ -348,6 +434,8 @@ class ReportController extends Controller
 
                     return $row;
                 }),
+            'notaryPerformance' => $notaryPerformance,
+            'notaryChartData' => $notaryChartData,
             'covernoteReport' => OrderCollateral::query()
                 ->select('covernote_status', DB::raw('COUNT(*) as total'))
                 ->whereHas('order', fn ($query) => $this->applyOrderFilters($query, $filters, $user))

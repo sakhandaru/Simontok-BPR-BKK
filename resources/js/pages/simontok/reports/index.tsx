@@ -107,6 +107,8 @@ export default function ReportsIndex({
     branchMonthlyTrend,
     branchTableSort,
     byNotary,
+    notaryPerformance,
+    notaryChartData,
     covernoteReport,
     outstandingOrders,
     documentValidation,
@@ -176,6 +178,16 @@ export default function ReportsIndex({
         risk_orders: number;
         branches?: string;
     }>;
+    notaryPerformance: {
+        notary_id: number;
+        name: string;
+        active_orders: number;
+        completed_orders: number;
+        period_median_days: number | null;
+        median_days: (number | null)[];
+        completed_counts: number[];
+    }[];
+    notaryChartData: { month: string; label: string; [key: string]: string | number | null }[];
     covernoteReport: { status: string; total: number }[];
     outstandingOrders: PaginatedRows<{
         id: number;
@@ -366,7 +378,10 @@ export default function ReportsIndex({
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
                 {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Grafik mini mengikuti filter tanggal dan menampilkan maksimal lima bulan." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} branchTrendMonths={branchTrendMonths} branchMonthlyTrend={branchMonthlyTrend} sortState={branchTableSort} onSort={sortBranches} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
-                {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
+                {activeTab === 'notaries' && <div className="grid items-start gap-4">
+                    <NotaryPerformanceReport performance={notaryPerformance} chartData={notaryChartData} />
+                    <ReportPanel title="Performa notaris" subtitle="Jumlah order, penyelesaian, dan beban aktif pada filter yang dipilih." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>
+                </div>}
 
                 {activeTab === 'actions' && <>
                 {!filters.branch_id && !globalScope && <section className="sim-panel mb-4 overflow-hidden">
@@ -1014,6 +1029,70 @@ function buildReportUrl(
     });
     const query = params.toString();
     return query ? `/reports?${query}` : '/reports';
+}
+
+function NotaryPerformanceReport({
+    performance,
+    chartData,
+}: {
+    performance: {
+        notary_id: number;
+        name: string;
+        active_orders: number;
+        completed_orders: number;
+        period_median_days: number | null;
+        median_days: (number | null)[];
+        completed_counts: number[];
+    }[];
+    chartData: { month: string; label: string; [key: string]: string | number | null }[];
+}) {
+    const palette = ['var(--status-info)', 'var(--track-success)', 'var(--status-warning)', 'var(--status-danger)', 'var(--chart-5)', 'var(--chart-2)'];
+    const chartConfig = Object.fromEntries(performance.map((notary, index) => [
+        `notary_${notary.notary_id}`,
+        { label: notary.name, color: palette[index % palette.length] },
+    ])) satisfies ChartConfig;
+    const activeTotal = performance.reduce((sum, item) => sum + item.active_orders, 0);
+    const completedTotal = performance.reduce((sum, item) => sum + item.completed_orders, 0);
+
+    return <>
+        <section className="grid gap-3 sm:grid-cols-3">
+            <SimKpiCard label="Notaris dibandingkan" value={performance.length} note="Mengikuti filter cabang dan notaris" icon={Users} />
+            <SimKpiCard label="Order selesai" value={completedTotal} note="Dalam cakupan filter laporan" icon={FileCheck2} tone="success" />
+            <SimKpiCard label="Order aktif" value={activeTotal} note="Beban kerja saat ini" icon={TimerReset} tone="info" />
+        </section>
+        <ReportPanel title="Median durasi penyelesaian" subtitle="Hari sejak biaya disetujui Admin Legal sampai order selesai. Hanya order selesai yang dihitung; titik kosong berarti belum ada penyelesaian pada bulan itu." icon={Users}>
+            {chartData.length === 0 || performance.length === 0 ? <EmptyReport message="Belum ada order selesai pada cakupan filter ini." /> : <div className="p-4">
+                <ChartContainer config={chartConfig} className="h-[22rem] w-full">
+                    <AreaChart data={chartData} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
+                        <CartesianGrid vertical={false} stroke="var(--border)" />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fontSize: 12 }} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12 }} width={42} tickFormatter={(value) => `${value}h`} />
+                        <ChartTooltip content={<ChartTooltipContent formatter={(value, name, item) => {
+                            const dataKey = String(item.dataKey ?? name);
+                            const count = Number((item.payload as any)?.[`${dataKey}_count`] ?? 0);
+                            return <span>{Number(value).toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari · {count} order selesai</span>;
+                        }} />} />
+                        {performance.map((notary, index) => <Area key={notary.notary_id} type="monotone" dataKey={`notary_${notary.notary_id}`} stroke={`var(--color-notary_${notary.notary_id})`} fill={`var(--color-notary_${notary.notary_id})`} fillOpacity={0.08} strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />)}
+                        <ChartLegend content={<ChartLegendContent />} />
+                    </AreaChart>
+                </ChartContainer>
+                <p className="mt-2 text-xs text-muted-foreground">Tanpa filter notaris, grafik menampilkan maksimal enam notaris dengan order selesai terbanyak dalam cakupan. Pilih notaris pada filter untuk melihat satu garis secara khusus.</p>
+            </div>}
+        </ReportPanel>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {performance.map((notary) => <section key={notary.notary_id} className="sim-panel p-4">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="font-medium">{notary.name}</div>
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: palette[performance.indexOf(notary) % palette.length] }} aria-hidden="true" />
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+                    <div><div className="text-xs text-muted-foreground">Median</div><div className="mt-1 font-semibold tabular-nums">{notary.period_median_days === null ? '—' : `${notary.period_median_days.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`}</div></div>
+                    <div><div className="text-xs text-muted-foreground">Selesai</div><div className="mt-1 font-semibold tabular-nums">{notary.completed_orders}</div></div>
+                    <div><div className="text-xs text-muted-foreground">Aktif</div><div className="mt-1 font-semibold tabular-nums">{notary.active_orders}</div></div>
+                </div>
+            </section>)}
+        </div>
+    </>;
 }
 
 function ReportPanel({
