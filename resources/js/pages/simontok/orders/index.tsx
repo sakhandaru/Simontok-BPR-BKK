@@ -171,7 +171,7 @@ export default function OrdersIndex({
                                 {orders.data.length === 0 ? (
                                     <tr><td colSpan={9}><SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} /></td></tr>
                                 ) : sortedOrders.map((order) => (
-                                    <tr key={order.id} aria-label={priorityLabel(order)} className={`border-t border-l-2 align-top ${priorityBorder(order)}`}>
+                                    <tr key={order.id} aria-label={priorityLabel(order)} className={`border-t border-l-[3px] align-top ${priorityBorder(order)}`}>
                                         <td className="px-4 py-3 whitespace-nowrap">{order.created_at}</td>
                                         <td className="px-4 py-3">
                                             <Link href={`/orders/${order.id}`} className="font-medium underline-offset-4 hover:underline">{order.order_no}</Link>
@@ -222,7 +222,7 @@ export default function OrdersIndex({
                         {orders.data.length === 0 ? (
                             <SimEmptyState title="Tidak ada order sesuai filter" description="Coba ubah kata kunci atau hapus sebagian filter." action={<Button type="button" size="sm" variant="outline" onClick={() => go({}, true)}>Hapus semua filter</Button>} />
                         ) : sortedOrders.map((order) => (
-                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}. ${priorityLabel(order)}`} className={`block space-y-3 rounded-md border border-l-2 bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priorityBorder(order)} ${hasRiskIndicator(order) ? 'border-red-500/50' : 'border-border'}`}>
+                            <Link key={order.id} href={`/orders/${order.id}`} aria-label={`Buka detail order ${order.order_no}, ${order.customer_name}. ${priorityLabel(order)}`} className={`block space-y-3 rounded-md border border-l-[3px] bg-card p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priorityBorder(order)} ${hasRiskIndicator(order) ? 'border-red-500/50' : 'border-border'}`}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="font-medium">{order.order_no}</div>
