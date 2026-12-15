@@ -1061,20 +1061,6 @@ function NotaryPerformanceReport({
                 <p className="mt-2 text-xs text-muted-foreground">Tanpa filter notaris, grafik menampilkan maksimal enam notaris dengan order selesai terbanyak dalam cakupan. Pilih notaris pada filter untuk melihat satu garis secara khusus.</p>
             </div>}
         </ReportPanel>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {performance.map((notary) => <section key={notary.notary_id} className="sim-panel p-4">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="font-medium">{notary.name}</div>
-                    <span className="size-2.5 rounded-full" style={{ backgroundColor: palette[performance.indexOf(notary) % palette.length] }} aria-hidden="true" />
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 text-sm sm:grid-cols-4">
-                    <div><div className="text-xs text-muted-foreground">Median</div><div className="mt-1 font-semibold tabular-nums">{notary.period_median_days === null ? '—' : `${notary.period_median_days.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`}</div></div>
-                    <div><div className="text-xs text-muted-foreground">Selesai</div><div className="mt-1 font-semibold tabular-nums">{notary.period_completed_orders}</div></div>
-                    <div><div className="text-xs text-muted-foreground">Lewat SLA</div><div className="mt-1 font-semibold tabular-nums">{notary.late_completed_orders} ({notary.late_completion_rate}%)</div></div>
-                    <div><div className="text-xs text-muted-foreground">Aktif terlambat</div><div className="mt-1 font-semibold tabular-nums">{notary.overdue_active_orders}</div></div>
-                </div>
-            </section>)}
-        </div>
     </>;
 }
 
