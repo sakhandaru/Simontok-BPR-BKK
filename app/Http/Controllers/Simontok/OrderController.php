@@ -67,6 +67,14 @@ class OrderController extends Controller
 
         $sort = $filters['sort'] ?? 'created_at';
         $direction = $filters['direction'] ?? 'desc';
+        $applyRiskCondition = static function ($query): void {
+            $query->whereNotIn('status', OrderStages::closedStatuses())
+                ->where(function ($risk): void {
+                    $risk->where('risk_flag', true)
+                        ->orWhereDate('covernote_end', '<', today())
+                        ->orWhereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs));
+                });
+        };
 
         return Inertia::render('simontok/orders/index', [
             'orders' => Order::query()
@@ -89,8 +97,8 @@ class OrderController extends Controller
                     });
                 })
                 ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', OrderStages::equivalentStatuses($status)))
-                ->when(($filters['risk'] ?? null) === '1', fn ($query) => $query->where('risk_flag', true))
-                ->when(($filters['risk'] ?? null) === '0', fn ($query) => $query->where('risk_flag', false))
+                ->when(($filters['risk'] ?? null) === '1', $applyRiskCondition)
+                ->when(($filters['risk'] ?? null) === '0', fn ($query) => $query->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->where(fn ($query) => $query->whereNull('covernote_end')->orWhereDate('covernote_end', '>=', today()))->whereDoesntHave('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['sla'] ?? null) === 'due_soon', fn ($query) => $query->whereHas('collaterals', fn ($query) => $query->whereBetween('sla_due_at', [now(), now()->addDays(7)])))
                 ->when(($filters['sla'] ?? null) === 'overdue', fn ($query) => $query->whereHas('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs)))
                 ->when(($filters['payment'] ?? null) === 'none', fn ($query) => $query->doesntHave('paymentRequest'))
@@ -123,7 +131,7 @@ class OrderController extends Controller
                 ->orderBy('orders.id', 'desc')
                 ->paginate(15)
                 ->withQueryString()
-                ->through(function (Order $order): array {
+                ->through(function (Order $order) use ($closedStatuses): array {
                     $activeSlaDueAt = OrderRisk::activeSlaDueAt($order);
 
                     return [
@@ -137,6 +145,7 @@ class OrderController extends Controller
                         'created_at' => $order->created_at?->format('d M Y'),
                         'sent_to_notary_at' => $order->sent_to_notary_at?->format('d M Y H:i'),
                         'risk_flag' => $order->risk_flag,
+                        'is_closed' => in_array($order->status->value, $closedStatuses, true),
                         'sla_due_at' => $activeSlaDueAt?->format('d M Y'),
                         'sla_state' => match (true) {
                             ! $activeSlaDueAt => 'none',
@@ -181,8 +190,8 @@ class OrderController extends Controller
                 ->all(),
             'orderSummary' => [
                 'total' => (clone $visibleOrders)->count(),
-                'safe' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->count(),
-                'risk' => (clone $visibleOrders)->where('risk_flag', true)->count(),
+                'safe' => (clone $visibleOrders)->whereNotIn('status', $closedStatuses)->where('risk_flag', false)->where(fn ($query) => $query->whereNull('covernote_end')->orWhereDate('covernote_end', '>=', today()))->whereDoesntHave('collaterals.jobs', fn ($jobs) => OrderRisk::constrainOverdueJobs($jobs))->count(),
+                'risk' => (clone $visibleOrders)->where($applyRiskCondition)->count(),
                 'closed' => (clone $visibleOrders)->whereIn('status', $closedStatuses)->count(),
                 'billing_queue' => (clone $visibleOrders)->whereHas('paymentRequest', fn ($query) => $query->whereIn('status', ['diajukan', 'diverifikasi_admin', 'disetujui']))->count(),
             ],

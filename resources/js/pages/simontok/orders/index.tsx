@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 type StatusOption = { value: string; label: string };
 type OrderItem = OrderListItem & {
     risk_flag: boolean;
+    is_closed: boolean;
     sla_due_at: string | null;
     sla_state: 'overdue' | 'due_soon' | 'on_track' | 'none';
     covernote_due_at: string | null;
@@ -322,7 +323,7 @@ function priorityLabel(order: OrderItem): string {
 }
 
 function hasRiskIndicator(order: OrderItem): boolean {
-    return order.risk_flag || order.sla_state === 'overdue' || order.covernote_state === 'overdue';
+    return !order.is_closed && (order.risk_flag || order.sla_state === 'overdue' || order.covernote_state === 'overdue');
 }
 
 OrdersIndex.layout = {
