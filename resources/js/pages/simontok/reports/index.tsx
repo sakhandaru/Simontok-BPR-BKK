@@ -6,7 +6,9 @@ import {
     ArrowUp,
     Building2,
     CalendarDays,
+    Check,
     ChevronRight,
+    ChevronDown,
     Download,
     FolderOpen,
     Printer,
@@ -27,6 +29,7 @@ import { SimSearchableSelect } from '@/components/sim-searchable-select';
 import { SimStatusBadge, toneForStatus } from '@/components/sim-status-badge';
 import { SimTable } from '@/components/sim-table';
 import { SimPagination, type SimPaginationLink } from '@/components/sim-pagination';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -36,6 +39,35 @@ type PaginatedRows<T> = { data: T[]; links: SimPaginationLink[] };
 type ExportType = 'overall' | 'branches' | 'notaries' | 'debtors' | 'orders' | 'stalled';
 type BranchSortKey = 'code' | 'total_orders' | 'active_orders' | 'completed_orders' | 'completion_rate' | 'risk_orders';
 type SortDirection = 'asc' | 'desc';
+type ReportDatePreset = { label: string; from: string; to: string };
+
+function toLocalDateInputValue(date: Date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function getReportDatePresets(now = new Date()): ReportDatePreset[] {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    const lastYearStart = new Date(now.getFullYear() - 1, 0, 1);
+    const lastMonthEnd = new Date(monthStart);
+    lastMonthEnd.setDate(lastMonthEnd.getDate() - 1);
+    const lastYearEnd = new Date(yearStart);
+    lastYearEnd.setDate(lastYearEnd.getDate() - 1);
+
+    return [
+        { label: 'Hari ini', from: toLocalDateInputValue(today), to: toLocalDateInputValue(today) },
+        { label: 'Bulan ini', from: toLocalDateInputValue(monthStart), to: toLocalDateInputValue(today) },
+        { label: 'Bulan lalu', from: toLocalDateInputValue(lastMonthStart), to: toLocalDateInputValue(lastMonthEnd) },
+        { label: 'Tahun ini', from: toLocalDateInputValue(yearStart), to: toLocalDateInputValue(today) },
+        { label: 'Tahun lalu', from: toLocalDateInputValue(lastYearStart), to: toLocalDateInputValue(lastYearEnd) },
+    ];
+}
+
 type ReportDebtor = {
     id: number;
     order_no: string;
@@ -183,6 +215,7 @@ export default function ReportsIndex({
     const [previewType, setPreviewType] = useState<ExportType | null>(null);
     const [filtering, setFiltering] = useState(false);
     const [dateRangeInvalid, setDateRangeInvalid] = useState(false);
+    const [customDateOpen, setCustomDateOpen] = useState(false);
     const filterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const filterRequestId = useRef(0);
     const selectedBranch = branches.find((branch) => String(branch.id) === filters.branch_id);
@@ -192,6 +225,9 @@ export default function ReportsIndex({
         : filters.branch_id && selectedBranch
           ? `Cabang ${branchName}`
           : 'Seluruh cabang';
+    const datePresets = getReportDatePresets();
+    const activeDatePreset = datePresets.find((preset) => preset.from === data.date_from && preset.to === data.date_to);
+    const dateFilterLabel = activeDatePreset?.label ?? (data.date_from || data.date_to ? 'Tanggal khusus' : 'Semua periode');
 
     const applyReportFilters = (nextData: typeof data) => {
         if (filterTimer.current) clearTimeout(filterTimer.current);
@@ -279,15 +315,63 @@ export default function ReportsIndex({
                 </Dialog>
 
                 <form onSubmit={(event) => { event.preventDefault(); applyReportFilters(data); }} aria-label="Filter laporan" className="mb-4 rounded-md border border-border bg-card">
-                    <div className={`grid gap-2.5 p-2.5 md:grid-cols-2 md:p-3 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_0.8fr_0.8fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_0.8fr_0.8fr_auto]'} lg:items-end`}>
+                    <div className={`grid gap-2.5 p-2.5 md:grid-cols-2 md:p-3 ${filters.branch_id ? 'lg:grid-cols-[1.25fr_1fr_auto]' : 'lg:grid-cols-[1.25fr_1.25fr_1fr_auto]'} lg:items-end`}>
                         {!filters.branch_id && <ReportField label="Cabang">
                             <SimSearchableSelect className="!h-9" ariaLabel="Cabang" searchPlaceholder="Cari cabang..." value={data.branch_id} onChange={(value) => { const nextData = { ...data, branch_id: value }; setData('branch_id', value); applyReportFilters(nextData); }} options={branches.map((branch) => ({ value: String(branch.id), label: `${branch.code} - ${branch.name}` }))} placeholder="Semua cabang" />
                         </ReportField>}
                         <ReportField label="Notaris">
                             <SimSearchableSelect className="!h-9" ariaLabel="Notaris" searchPlaceholder="Cari notaris..." value={data.notary_id} onChange={(value) => { const nextData = { ...data, notary_id: value }; setData('notary_id', value); applyReportFilters(nextData); }} options={notaries.map((notary) => ({ value: String(notary.id), label: `${notary.name}` }))} placeholder="Semua notaris" />
                         </ReportField>
-                        <ReportField label="Mulai"><Input className="h-9" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => { const nextData = { ...data, date_from: event.target.value }; setData('date_from', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
-                        <ReportField label="Sampai"><Input className="h-9" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => { const nextData = { ...data, date_to: event.target.value }; setData('date_to', event.target.value); scheduleDateFilter(nextData); }} /></ReportField>
+                        <ReportField label="Periode">
+                            <DropdownMenu onOpenChange={(open) => { if (!open) setCustomDateOpen(false); }}>
+                                <DropdownMenuTrigger asChild>
+                                    <Button type="button" variant="outline" className="h-9 w-full justify-between px-3 font-normal">
+                                        <span className="flex min-w-0 items-center gap-2 truncate"><CalendarDays className="size-4 shrink-0 text-muted-foreground" />{dateFilterLabel}</span>
+                                        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-[min(320px,calc(100vw-2rem))] p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+                                    <DropdownMenuItem onSelect={() => {
+                                        const nextData = { ...data, date_from: '', date_to: '' };
+                                        setData((current) => ({ ...current, date_from: '', date_to: '' }));
+                                        applyReportFilters(nextData);
+                                    }}>
+                                        <Check className={`size-4 ${!data.date_from && !data.date_to ? 'opacity-100' : 'opacity-0'}`} />Semua periode
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {datePresets.map((preset) => {
+                                        const selected = activeDatePreset?.label === preset.label;
+                                        return <DropdownMenuItem key={preset.label} onSelect={() => {
+                                            const nextData = { ...data, date_from: preset.from, date_to: preset.to };
+                                            setData((current) => ({ ...current, date_from: preset.from, date_to: preset.to }));
+                                            applyReportFilters(nextData);
+                                        }}>
+                                            <Check className={`size-4 ${selected ? 'opacity-100' : 'opacity-0'}`} />{preset.label}
+                                        </DropdownMenuItem>;
+                                    })}
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setCustomDateOpen((open) => !open); }}>
+                                        <CalendarDays className="size-4" />Tanggal khusus
+                                    </DropdownMenuItem>
+                                    {customDateOpen && <div className="space-y-2 px-2 pb-2 pt-1" onKeyDown={(event) => event.stopPropagation()}>
+                                        <label className="block space-y-1 text-xs text-muted-foreground">Mulai
+                                            <Input className="h-9 bg-background text-sm" aria-label="Tanggal mulai" type="date" value={data.date_from} onChange={(event) => {
+                                                const nextData = { ...data, date_from: event.target.value };
+                                                setData((current) => ({ ...current, date_from: event.target.value }));
+                                                scheduleDateFilter(nextData);
+                                            }} />
+                                        </label>
+                                        <label className="block space-y-1 text-xs text-muted-foreground">Sampai
+                                            <Input className="h-9 bg-background text-sm" aria-label="Tanggal akhir" type="date" value={data.date_to} onChange={(event) => {
+                                                const nextData = { ...data, date_to: event.target.value };
+                                                setData((current) => ({ ...current, date_to: event.target.value }));
+                                                scheduleDateFilter(nextData);
+                                            }} />
+                                        </label>
+                                    </div>}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </ReportField>
                         <div className="flex gap-2 md:col-span-2 lg:col-span-1">
                             <Button type="button" size="sm" variant="outline" onClick={() => { if (filterTimer.current) clearTimeout(filterTimer.current); setData({ branch_id: '', notary_id: '', date_from: '', date_to: '' }); applyReportFilters({ branch_id: '', notary_id: '', date_from: '', date_to: '' }); }}><RotateCcw className="size-3.5" />Reset</Button>
                             {filtering && <span role="status" className="self-center whitespace-nowrap text-xs text-muted-foreground">Memperbarui...</span>}
