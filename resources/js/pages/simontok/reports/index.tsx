@@ -15,7 +15,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,8 +46,17 @@ type ReportDebtor = {
 };
 
 const reportTrendConfig = {
-    incoming: { label: 'Masuk', color: 'var(--status-info)' },
-    completed: { label: 'Selesai', color: 'var(--track-success)' },
+    incoming: { label: 'Order dibuat', color: 'var(--status-info)' },
+    completed: { label: 'Sudah selesai', color: 'var(--track-success)' },
+} satisfies ChartConfig;
+
+const reportStageConfig = {
+    total: { label: 'Order aktif', color: 'var(--status-info)' },
+} satisfies ChartConfig;
+
+const reportBranchConfig = {
+    total_orders: { label: 'Total order', color: 'var(--status-info)' },
+    risk_orders: { label: 'Order berisiko', color: 'var(--status-danger)' },
 } satisfies ChartConfig;
 
 export default function ReportsIndex({
@@ -255,7 +264,7 @@ export default function ReportsIndex({
                     <ReportTab active={activeTab === 'notaries'} onClick={() => setActiveTab('notaries')}>Notaris</ReportTab>
                 </nav>
 
-                {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} exportAction={exportAction} />}
+                {activeTab === 'summary' && <SummaryReportTable summary={summary} reportKpis={reportKpis} documentValidation={documentValidation} stageSummary={stageSummary} monthlyTrend={monthlyTrend} branchDirectory={branchDirectory} globalScope={globalScope} exportAction={exportAction} />}
                 {activeTab === 'orders' && <OrderReportTable orders={outstandingOrders} stalledOrders={stalledOrders} onExport={setPreviewType} />}
                 {activeTab === 'debtors' && <DebtorReportTable debtors={reportDebtors} exportAction={exportAction} />}
                 {activeTab === 'branches' && <ReportPanel title="Laporan cabang" subtitle="Perbandingan jumlah dan penyelesaian order per cabang." icon={Building2} action={exportAction}><DistributionTable rows={byBranch} firstLabel="Cabang" firstValue={(row) => `${row.code} - ${row.name}`} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { branch_id: String(row.branch_id), view: 'summary' })}>Buka</Link></Button>} /></ReportPanel>}
@@ -715,12 +724,18 @@ function SummaryReportTable({
     reportKpis,
     documentValidation,
     stageSummary,
+    monthlyTrend,
+    branchDirectory,
+    globalScope,
     exportAction,
 }: {
     summary: { total_orders: number; active_orders: number; completed_orders: number; risk_orders: number };
     reportKpis: { completion_rate: number; validation_rate: number; covernote_attention: number; overdue_sla: number };
     documentValidation: { final_validated: number; final_uploaded: number };
     stageSummary: { key: string; label: string; total: number }[];
+    monthlyTrend: { month: string; total_orders: number; completed_orders: number }[];
+    branchDirectory: { branch_id: number; code: string; name: string; total_orders: number; completed_orders: number; active_orders: number; risk_orders: number }[];
+    globalScope: boolean;
     exportAction: ReactNode;
 }) {
     const rows = [
@@ -735,13 +750,87 @@ function SummaryReportTable({
         ['SLA terlambat', reportKpis.overdue_sla],
     ];
 
+    const trendData = monthlyTrend.slice(-12).map((month) => ({
+        label: formatMonth(month.month),
+        incoming: month.total_orders,
+        completed: month.completed_orders,
+    }));
+    const stageData = stageSummary.map((stage) => ({ label: stage.label, total: stage.total }));
+    const branchData = [...branchDirectory]
+        .filter((branch) => branch.total_orders > 0)
+        .sort((a, b) => b.total_orders - a.total_orders)
+        .slice(0, 8)
+        .map((branch) => ({
+            label: `${branch.code} · ${branch.name.replace(/^Kc\.\s*/i, '')}`,
+            total_orders: branch.total_orders,
+            risk_orders: branch.risk_orders,
+        }));
+
     return <div className="grid items-start gap-4 xl:grid-cols-2">
         <ReportPanel title="Ringkasan laporan" subtitle="Angka utama pada cakupan dan periode yang dipilih." icon={FileText} action={exportAction}>
             <SimpleReportTable headers={['Indikator', 'Nilai']} rows={rows} />
         </ReportPanel>
+
         <ReportPanel title="Tahap pekerjaan aktif" subtitle="Jumlah order pada setiap tahap yang masih berjalan." icon={TimerReset}>
-            <SimpleReportTable headers={['Tahap', 'Jumlah']} rows={stageSummary.map((stage) => [stage.label, stage.total])} />
+            {stageData.length === 0 ? <EmptyReport message="Belum ada tahap pekerjaan pada cakupan ini." /> : (
+                <div className="p-4">
+                    <ChartContainer config={reportStageConfig} className="h-64 w-full">
+                        <BarChart data={stageData} layout="vertical" margin={{ top: 4, right: 20, bottom: 4, left: 4 }}>
+                            <CartesianGrid horizontal={false} stroke="var(--border)" />
+                            <XAxis type="number" tickLine={false} axisLine={false} allowDecimals={false} />
+                            <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={132} tick={{ fontSize: 12 }} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="total" fill="var(--color-total)" radius={[0, 4, 4, 0]} maxBarSize={24} isAnimationActive={false} />
+                        </BarChart>
+                    </ChartContainer>
+                </div>
+            )}
         </ReportPanel>
+
+        <ReportPanel
+            className={globalScope ? '' : 'xl:col-span-2'}
+            title="Tren order"
+            subtitle="Jumlah order berdasarkan bulan dibuat; jumlah selesai menunjukkan order pada bulan tersebut yang kini berstatus selesai."
+            icon={CalendarDays}
+        >
+            {trendData.length === 0 ? <EmptyReport message="Belum ada tren order pada cakupan ini." /> : (
+                <div className="p-4">
+                    <ChartContainer config={reportTrendConfig} className="h-72 w-full">
+                        <LineChart data={trendData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                            <CartesianGrid vertical={false} stroke="var(--border)" />
+                            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fontSize: 12 }} />
+                            <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12 }} width={32} allowDecimals={false} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Line dataKey="incoming" type="monotone" stroke="var(--color-incoming)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                            <Line dataKey="completed" type="monotone" stroke="var(--color-completed)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                            <ChartLegend content={<ChartLegendContent />} />
+                        </LineChart>
+                    </ChartContainer>
+                </div>
+            )}
+        </ReportPanel>
+
+        {globalScope && <ReportPanel
+            title="Perbandingan cabang"
+            subtitle="Delapan cabang dengan order terbanyak; risiko adalah bagian dari total order."
+            icon={Building2}
+        >
+            {branchData.length === 0 ? <EmptyReport message="Belum ada order pada cabang di cakupan ini." /> : (
+                <div className="p-4">
+                    <ChartContainer config={reportBranchConfig} className="h-72 w-full">
+                        <BarChart data={branchData} layout="vertical" margin={{ top: 4, right: 20, bottom: 4, left: 4 }}>
+                            <CartesianGrid horizontal={false} stroke="var(--border)" />
+                            <XAxis type="number" tickLine={false} axisLine={false} allowDecimals={false} />
+                            <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={132} tick={{ fontSize: 11 }} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <ChartLegend content={<ChartLegendContent />} />
+                            <Bar dataKey="total_orders" fill="var(--color-total_orders)" radius={[0, 3, 3, 0]} maxBarSize={16} isAnimationActive={false} />
+                            <Bar dataKey="risk_orders" fill="var(--color-risk_orders)" radius={[0, 3, 3, 0]} maxBarSize={16} isAnimationActive={false} />
+                        </BarChart>
+                    </ChartContainer>
+                </div>
+            )}
+        </ReportPanel>}
     </div>;
 }
 
