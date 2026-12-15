@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowRight, FileText, Plus, ReceiptText, Save, TimerReset } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CircleHelp, FileText, Plus, ReceiptText, Save, TimerReset } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SimEmptyState } from '@/components/sim-empty-state';
 import { SimPageHeader } from '@/components/sim-page-header';
@@ -11,6 +11,7 @@ import type { OrderListItem, Paginated } from '@/types';
 import { SimTableSortHeader } from '@/components/sim-table';
 import { SimTable } from '@/components/sim-table';
 import { SimPagination } from '@/components/sim-pagination';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type StatusOption = { value: string; label: string };
 type OrderItem = OrderListItem & {
@@ -113,7 +114,7 @@ export default function OrdersIndex({
                 <section className="hidden grid-cols-2 gap-2 sm:gap-3 md:grid xl:grid-cols-4">
                     <Summary label="Total order" value={orderSummary.total} note="Seluruh order yang tercatat" icon={FileText} onClick={() => go({}, true)} tone="info" />
                     <Summary label="Aktif" value={orderSummary.active} note="Masih dalam proses pengerjaan" icon={TimerReset} onClick={() => go({ active: '1' })} tone="success" />
-                    <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} onClick={() => go({ risk: '1' })} tone="danger" />
+                    <Summary label="Risiko" value={orderSummary.risk} note="Perlu perhatian atau tindak lanjut" icon={AlertTriangle} help="Order dihitung berisiko jika covernote sudah kedaluwarsa atau pekerjaan aktif melewati SLA." onClick={() => go({ risk: '1' })} tone="danger" />
                     <Summary label="Tagihan menunggu pemeriksaan" value={orderSummary.billing_queue} note="Menunggu persetujuan dan pencatatan pembayaran" icon={ReceiptText} onClick={() => go({ payment: 'requested' })} tone="warning" />
                 </section>
 
@@ -245,7 +246,7 @@ export default function OrdersIndex({
     );
 }
 
-function Summary({ label, value, note, icon: Icon, onClick, tone }: { label: string; value: number; note: string; icon: typeof FileText; onClick: () => void; tone: 'info' | 'success' | 'warning' | 'danger' }) {
+function Summary({ label, value, note, icon: Icon, help, onClick, tone }: { label: string; value: number; note: string; icon: typeof FileText; help?: string; onClick: () => void; tone: 'info' | 'success' | 'warning' | 'danger' }) {
     const labelStyles = {
         info: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
         success: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -256,7 +257,10 @@ function Summary({ label, value, note, icon: Icon, onClick, tone }: { label: str
         <button type="button" onClick={onClick} className="sim-metric min-w-0 p-3 text-left transition-colors hover:bg-muted/30 sm:p-4">
             <div className="flex items-center justify-between gap-3">
                 <span className={`inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium ${labelStyles[tone]}`}>{label}</span>
-                <Icon className="size-4 text-muted-foreground" />
+                <span className="flex items-center gap-2">
+                    {help && <TooltipProvider><Tooltip><TooltipTrigger asChild><span role="button" tabIndex={0} aria-label="Tentang risiko" className="inline-flex size-6 cursor-help items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><CircleHelp className="size-4" /></span></TooltipTrigger><TooltipContent side="top" className="max-w-64">{help}</TooltipContent></Tooltip></TooltipProvider>}
+                    <Icon className="size-4 text-muted-foreground" />
+                </span>
             </div>
             <div className="mt-2 text-xl font-semibold sm:mt-3 sm:text-2xl">{value}</div>
             <div className="mt-1 line-clamp-1 text-[11px] leading-4 text-muted-foreground sm:mt-2 sm:text-xs sm:leading-5">{note}</div>
