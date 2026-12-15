@@ -236,7 +236,7 @@ export default function ReportsIndex({
                     </div>
                 </form>
 
-                {!filters.branch_id && <section className="sim-panel mb-5 overflow-hidden">
+                {!filters.branch_id && !globalScope && <section className="sim-panel mb-5 overflow-hidden">
                     <div className="flex items-start justify-between gap-4 border-b bg-muted/30 px-4 py-3 md:px-5">
                         <div>
                             <h2 className="text-base font-semibold">Pilih cabang</h2>
@@ -262,7 +262,7 @@ export default function ReportsIndex({
                 {activeTab === 'notaries' && <ReportPanel title="Laporan notaris" subtitle="Beban kerja dan penyelesaian notaris pada cakupan laporan." icon={Users} action={exportAction}><DistributionTable rows={byNotary} firstLabel="Notaris" firstValue={(row) => row.name} action={(row) => <Button variant="outline" size="sm" asChild><Link href={buildReportUrl(filters, { notary_id: String(row.notary_id), view: 'debtors' })}>Buka</Link></Button>} /></ReportPanel>}
 
                 {activeTab === 'actions' && <>
-                {!filters.branch_id && <section className="sim-panel mb-4 overflow-hidden">
+                {!filters.branch_id && !globalScope && <section className="sim-panel mb-4 overflow-hidden">
                     <div className="flex items-start justify-between gap-4 border-b bg-muted/30 px-4 py-3 md:px-5">
                         <div>
                             <h2 className="text-base font-semibold">Pilih cabang</h2>
