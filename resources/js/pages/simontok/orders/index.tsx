@@ -297,7 +297,7 @@ function SlaInfo({ dueAt, state }: { dueAt: string | null; state: OrderItem['sla
     const label = state === 'overdue' ? 'Terlambat' : state === 'due_soon' ? 'Mendekati' : 'Sesuai target';
     const tone = state === 'overdue' ? 'font-medium text-destructive' : state === 'due_soon' ? 'font-medium text-amber-700 dark:text-amber-300' : 'font-medium';
 
-    return <div className="text-sm"><span className={tone}>{label}</span><span className="ml-1 text-muted-foreground">· {dueAt}</span></div>;
+    return <div className="text-sm"><span className={`block ${tone}`}>{label}</span><span className="block text-muted-foreground">{dueAt}</span></div>;
 }
 
 function CovernoteInfo({ dueAt, state }: { dueAt: string | null; state: OrderItem['covernote_state'] }) {
